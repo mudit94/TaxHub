@@ -1,0 +1,18 @@
+.filing-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:16px;margin-bottom:14px}
+.filing-filters select{width:100%;min-width:0}
+.filing-year{display:grid;gap:6px}
+.filing-year span,.filing-portal p,.filing-progress p,.filing-step p{color:var(--muted)}
+.filing-portal{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin-bottom:24px}
+.filing-portal h2,.filing-progress h2{font-size:20px}
+.filing-portal p{margin-top:5px}
+.filing-progress{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px}
+.filing-progress p,.filing-progress [role=status]{font-size:14px}
+.filing-progress [role=status]{color:var(--blue);font-weight:700}
+.filing-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;list-style:none;margin:0;padding:0}
+.filing-step{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.filing-step label{display:flex;align-items:flex-start;gap:9px;line-height:1.4}
+.filing-step label input[type=checkbox]{appearance:auto;width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:#3264e4}
+.filing-step p{flex:1;margin:0}
+.filing-step .text-link{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:760px){.filing-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filing-filters select{font-size:16px}.filing-year{grid-column:1/-1}}
+@media(max-width:560px){.filing-filters,.filing-steps{grid-template-columns:1fr}}

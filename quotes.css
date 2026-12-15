@@ -1,0 +1,17 @@
+.quote-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:14px}
+.quote-fields label,.quote-fields :is(select,input,textarea){min-width:0}
+.quote-full{grid-column:1/-1}
+.quote-fields textarea{resize:vertical}
+#quote-comparison-status:not(:empty){margin-top:10px;color:var(--muted)}
+.quote-comparison{margin-top:24px}
+.quote-list{margin-top:12px}
+.quote-compare-card{display:flex;flex-direction:column;overflow-wrap:anywhere}
+.quote-compare-card dl{margin:12px 0;flex:1}
+.quote-compare-card dl div{border-top:1px solid var(--line);padding-block:8px}
+.quote-compare-card dt{font-size:.82rem;font-weight:700;color:var(--muted)}
+.quote-compare-card dd{margin:3px 0 0;white-space:pre-wrap}
+.quote-compare-card dd[data-field=fee]{font-weight:800;color:var(--blue)}
+@media(max-width:620px){
+  .quote-fields{grid-template-columns:1fr}
+  .quote-fields :is(input,select,textarea){font-size:16px}
+}
