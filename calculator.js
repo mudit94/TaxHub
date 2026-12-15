@@ -1,6 +1,18 @@
+const taxYearDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+});
+
+function calculatorTaxYearLabel({yearStart, yearEnd}) {
+  const start = taxYearDateFormatter.format(new Date(yearStart));
+  const end = taxYearDateFormatter.format(new Date(yearEnd));
+  return (yearStart.slice(0, 4) === yearEnd.slice(0, 4) ? start.slice(0, -5) : start) + ' – ' + end;
+}
+
 const taxModels = {
   IN: {
-    currency: 'INR', locale: 'en-IN', year: '1 April 2026 – 31 March 2027',
+    currency: 'INR', locale: 'en-IN',
+    yearStart: '2026-04-01', yearEnd: '2027-03-31', taxYearTimeZone: 'Asia/Kolkata',
+    get year() { return calculatorTaxYearLabel(this); },
     limits: 'For resident individuals with salary or sole-trader income taxed at ordinary slab rates. Includes the salary standard deduction, applicable rebate, surcharge, marginal relief and 4% health and education cess. Presumptive taxation, special-rate income and payroll deductions such as EPF and professional tax are outside this estimate. Self-employed taxpayers should check eligibility before opting for the old regime.',
     payments: {
       instructions: 'Add tax deducted at source (TDS), tax collected at source (TCS) and any income tax payments credited to you for this tax year.'
@@ -41,7 +53,9 @@ const taxModels = {
   },
 
   GB: {
-    currency: 'GBP', year: '6 April 2026 – 5 April 2027',
+    currency: 'GBP',
+    yearStart: '2026-04-06', yearEnd: '2027-04-05', taxYearTimeZone: 'Europe/London',
+    get year() { return calculatorTaxYearLabel(this); },
     contribution: 'National Insurance',
     limits: 'Assumes full-year UK tax residence, standard National Insurance rates and steady employee pay. Includes entered workplace pension salary sacrifice. Other pension relief, other income, student loans and special reliefs are outside this estimate.',
     payments: {
@@ -69,7 +83,9 @@ const taxModels = {
     }
   },
   US: {
-    currency: 'USD', year: '1 January – 31 December 2026',
+    currency: 'USD',
+    yearStart: '2026-01-01', yearEnd: '2026-12-31', taxYearTimeZone: 'America/New_York',
+    get year() { return calculatorTaxYearLabel(this); },
     contribution: 'Social Security and Medicare',
     limits: 'Federal estimate for one earner under age 65. Includes standard or entered itemized deductions. State and local taxes, tax credits, special deductions such as qualified business income, and the alternative minimum tax are outside this estimate.',
     payments: {
@@ -105,7 +121,9 @@ const taxModels = {
     }
   },
   AU: {
-    currency: 'AUD', year: '1 July 2026 – 30 June 2027',
+    currency: 'AUD',
+    yearStart: '2026-07-01', yearEnd: '2027-06-30', taxYearTimeZone: 'Australia/Sydney',
+    get year() { return calculatorTaxYearLabel(this); },
     limits: 'Income tax estimate for a full-year Australian tax resident. Includes the Low Income Tax Offset and the work-expense standard deduction when selected. Medicare levy, Medicare levy surcharge, HELP debt repayments and other offsets are outside this estimate.',
     payments: {
       instructions: 'Enter PAYG tax withheld for this income year. Your actual assessment can also include Medicare levies or HELP repayments.',

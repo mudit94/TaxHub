@@ -37,15 +37,16 @@ function ukContractOptions() {
 function ir35Link() {
   return `<a class="text-link" href="#ir35">UK contractor guide (IR35) ${icon('arrow')}</a>`;
 }
-function renderIR35() {
-  const topics = [
+const ir35Topics = [
     ['Inside IR35', 'Where the off-payroll rules treat the engagement as employment for tax, the deemed employer normally deducts Income Tax and employee National Insurance. For a small private or voluntary-sector client, your intermediary generally makes the determination and calculates any deemed employment payment.', 'Fee-payer and intermediary guidance',ir35Sources.medium],
     ['Outside IR35', 'The intermediary generally receives fees without off-payroll PAYE deductions. A limited company still handles its own accounts, Corporation Tax and payroll where applicable. Your personal salary and any dividends follow separate rules.', 'Taking money out of a limited company',ir35Sources.withdrawals],
     ['Umbrella and sole trader work', 'An umbrella company normally employs you and operates PAYE. A sole trader who contracts directly has a separate employment-status question. IR35 specifically concerns working through an intermediary.', 'Working through an umbrella company',ir35Sources.umbrella],
     ['Confirm status for each engagement', 'Public-sector and medium or large private or voluntary-sector clients generally determine status and issue a Status Determination Statement (SDS). A small private or voluntary-sector client or an overseas client with no UK connection can shift responsibility to your intermediary. Review the contract and how the work is actually carried out.', 'HMRC Check Employment Status for Tax',ir35Sources.cest]
-  ];
+];
+
+function renderIR35() {
   main.innerHTML = heading('UK contractors and IR35','Understand the UK off-payroll working rules, who decides your status, and how to use the right pay figures.', calculatorLink('GB')) +
-    `<div class="detail-grid">${topics.map(([title,description,label,url]) => `<article class="panel"><h3>${title}</h3><p>${description}</p><p class="source-row">${ext(label,url)}</p></article>`).join('')}</div>
+    `<div class="detail-grid">${ir35Topics.map(([title,description,label,url]) => `<article class="panel"><h3>${title}</h3><p>${description}</p><p class="source-row">${ext(label,url)}</p></article>`).join('')}</div>
     <section class="panel directory"><h2>Plan for your engagement</h2><div class="actions source-row">
     <a class="secondary" href="#filing/GB">Filing checklist</a><a class="secondary" href="#deadlines/GB">Deadlines</a>
     <a class="secondary" href="#savings/GB">Tax savings</a><a class="secondary" href="#moving/GB">Moving abroad</a>

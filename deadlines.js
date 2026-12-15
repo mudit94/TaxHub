@@ -93,6 +93,8 @@ function deadlineCalendarText(code, entries) {
   ].map(fold).join('\r\n');
 }
 
+const deadlineDownloadHelp = 'Choose a country and employment type. Select the deadlines that apply and click “Download selected dates”, or click “Download all dates shown”. Import the downloaded .ics file into your calendar.';
+
 function renderDeadlines(code) {
   const {scope,entries} = deadlineModels[code];
   const country = byCode.get(code).name;
