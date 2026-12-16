@@ -19,7 +19,11 @@ async function generate(question, country, sources, key, model) {
       }}
     })
   });
-  if (!request.ok) throw new Error('Model request failed');
+  if (!request.ok) {
+    const error = new Error('Model request failed');
+    error.providerStatus = request.status;
+    throw error;
+  }
   const result = await request.json();
   const text = result.output?.flatMap(item => item.content || [])
     .filter(item => item.type === 'output_text').map(item => item.text).join('');
@@ -47,7 +51,11 @@ export async function generateChatReply(body, key, model = 'gpt-6.1-terra') {
     const passages = sources.map(({title, text}) => ({title, text}));
     const answer = await generate(question, typeof country === 'string' ? country.slice(0, 100) : '', passages, key, model);
     return {status: 200, ...answer};
-  } catch {
-    return {status: 502, error: 'Generation unavailable'};
+  } catch (error) {
+    const upstream = error.providerStatus;
+    const reason = upstream === 401 || upstream === 403 ? 'credentials' :
+      upstream === 429 ? 'limit' : upstream === 404 ? 'model' :
+      error.name === 'TimeoutError' ? 'timeout' : 'upstream';
+    return {status: 502, error: 'Generation unavailable', reason};
   }
 }
