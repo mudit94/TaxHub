@@ -21,9 +21,22 @@
   ];
   const clean = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const content = buildChatIndex(clean);
-  const generationEnabled = Boolean(document.querySelector('meta[name="taxhub-chat-api"]'));
-  if (generationEnabled) {
+  let generationEnabled = Boolean(document.querySelector('meta[name="taxhub-chat-api"]'));
+  function showGenerationNotice() {
     panel.querySelector('small').textContent = 'Questions may be sent to OpenAI. Keep personal details private.';
+  }
+  if (generationEnabled) {
+    showGenerationNotice();
+  } else if (location.protocol === 'https:' && typeof fetch === 'function') {
+    fetch('/api/chat', {signal: AbortSignal.timeout(4000)})
+      .then(response => response.ok ? response.json() : null)
+      .then(status => {
+        if (status?.enabled === true) {
+          generationEnabled = true;
+          showGenerationNotice();
+        }
+      })
+      .catch(() => {});
   }
   const places = countries.map(c => [clean(c.name), c.code]);
   for (const [code, names] of Object.entries({
