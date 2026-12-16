@@ -1,10 +1,10 @@
-#chat{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:30}
+#chat{--chat-bottom:calc(84px + env(safe-area-inset-bottom));position:fixed;right:20px;bottom:var(--chat-bottom);z-index:30}
 :where(#chat) button{border:0;background:none;color:inherit;font-weight:600}
 #chat-toggle,#chat .chat-head,#chat-form button,#chat .question{background:#2355d7;color:white}
 #chat-toggle{display:flex;align-items:center;gap:9px;padding:0 19px;height:52px;border-radius:30px;box-shadow:0 5px 22px #102d783d}
 #chat-toggle:hover,#chat-form button:hover{background:#1944b6}
 #chat-toggle svg,.chat-head>i svg,.chat-head>i{width:24px;height:24px}
-#chat-panel{width:min(376px,calc(100vw - 32px));height:min(550px,calc(100dvh - 54px - env(safe-area-inset-bottom)));display:flex;flex-direction:column;background:var(--surface,white);border-radius:21px;overflow:hidden;box-shadow:0 12px 55px #061b4438,0 0 0 1px var(--line);font-size:14px}
+#chat-panel{width:min(376px,calc(100vw - 32px));height:min(550px,calc(100dvh - var(--chat-bottom) - 16px));display:flex;flex-direction:column;background:var(--surface,white);border-radius:21px;overflow:hidden;box-shadow:0 12px 55px #061b4438,0 0 0 1px var(--line);font-size:14px}
 .chat-head{display:flex;align-items:center;padding:13px 10px 13px 18px;gap:8px}
 .chat-head strong{font:800 17px Manrope, sans-serif}
 .chat-head button{min-height:36px;border-radius:10px}
@@ -24,9 +24,9 @@
 #chat-form button{width:36px;height:36px;border-radius:50%}
 #chat-panel small{text-align:center;color:var(--muted);padding:9px 10px 14px;font-size:11px}
 @media(max-width:650px){
-  #chat{right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}
+  #chat{right:12px}
   #chat-toggle{padding:0;width:52px;justify-content:center}
   #chat-toggle span{display:none}
-  #chat-panel{width:calc(100vw - 24px);height:min(580px,calc(100dvh - 24px - env(safe-area-inset-bottom)))}
+  #chat-panel{width:calc(100vw - 24px);height:min(580px,calc(100dvh - var(--chat-bottom) - 12px))}
   .footer-inner{padding-bottom:76px}
 }
