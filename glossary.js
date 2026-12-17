@@ -108,6 +108,8 @@ const glossaryGroups = {
     ['Volatility', 'A measure of how much prices or returns vary over time.']
   ],
   'Tax basics': [
+    ['Double taxation (dual taxation)', 'When two countries tax the same income. A double taxation agreement or local tax relief rules may reduce or eliminate the overlap, depending on the countries, income type and eligibility.', 'If you earn income abroad and your country of residence also taxes it, you may qualify for a credit for foreign tax paid or an exemption. Check the relevant treaty and local rules.', 'https://www.gov.uk/tax-foreign-income/taxed-twice'],
+    ['Double taxation agreement (DTA)', 'A treaty between two countries that sets out how income may be taxed across their borders and how double taxation may be relieved. The treatment varies by treaty and type of income.', '', 'https://www.gov.uk/tax-foreign-income/taxed-twice'],
     ['Capital gain', 'The profit you make when you dispose of an asset, such as shares or property, for more than its cost after applicable adjustments.', 'If shares cost you 1,000 and you sell them for 1,300, the gain is 300 before any adjustments.'],
     ['Effective tax rate', 'The share of income that goes toward tax overall. TaxHub divides the taxes and contributions included in the estimate by gross annual income.', 'If the calculator includes 6,000 of tax on gross pay of 50,000, the effective rate is 12%.'],
     ['GST (Goods and Services Tax)', 'A consumption tax applied to many goods and services. Countries such as India and Australia use the name GST.'],

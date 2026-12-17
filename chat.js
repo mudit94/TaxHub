@@ -10,7 +10,7 @@
     [/\b(accountants?|ca|cpa|advis[oe]rs?|professional|preparer)\b/, 'advisors', 'Find a CA', 'Choose a country to browse contacts and professional directories.'],
     [/\b(tax deadlines?|filing deadlines?|payment deadlines?|tax calendar|self assessment deadlines?)\b|\b(tax|return|filing|assessment)\b.*\b(due|calendar|deadlines?|dates?)\b|^deadlines?$/, 'deadlines', 'Deadline calendar', 'Choose your filing situation to see relevant payment and filing dates.', deadlineModels],
     [/\b(filing|file|returns?|checklist|documents)\b/, 'filing', 'Filing checklist', 'Select how you earn income to see what to gather and where to file.', filingModels],
-    [/\b(move|moving|abroad|relocat\w*|double taxation|overseas)\b/, 'moving', 'Moving abroad', 'Review residence and overseas income with the moving checklist.'],
+    [/\b(move|moving|abroad|relocat\w*|double taxation|dual taxation|overseas)\b/, 'moving', 'Moving abroad', 'Review residence and overseas income with the moving checklist.'],
     [/\b(scenarios?|compare salaries)\b/, 'scenarios', 'Compare scenarios', 'Save estimates in the calculator and compare them here.'],
     [/\b(savings?|save tax|reduce|deductions?|relief|save on tax)\b/, 'savings', 'Tax savings', 'Explore tax-saving options and check the eligibility notes.', savingsGuides],
     [/\b(calculat\w*|estimate|take home|owe|net pay|how much tax|salary|refund)\b/, 'calculator', 'Tax calculator', 'Enter income and tax already paid in the calculator to estimate your balance.', taxModels],
