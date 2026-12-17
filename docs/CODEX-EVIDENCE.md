@@ -53,7 +53,9 @@ The product's optional generation is configured with the default model identifie
 
 Run `node --test` from the repository root to reproduce the automated checks. The API tests mock the provider and the local-server test runs with generation disabled. No real customer information or credentials are needed.
 
-On 17 December 2026, all **11 automated tests passed** locally with Node.js v26.14.0. JavaScript syntax checks passed for the repository scripts and tests. The local preview served the homepage, referenced scripts and styles, denied a request for Git configuration, and returned the expected unavailable status when generation was disabled. A GitHub-hosted workflow run and manual browser acceptance checks have yet to be recorded.
+On 17 December 2026, all **11 automated tests passed** locally with Node.js v26.14.0. JavaScript syntax checks passed for the repository scripts and tests. The local preview served the homepage, referenced scripts and styles, denied a request for Git configuration, and returned the expected unavailable status when generation was disabled.
+
+GitHub Actions also completed successfully on [submission commit cd50935](https://github.com/mudit94/TaxHub/commit/cd509355c64b1ec911de7b12ca7d9acb64b8602c) with Node.js 24 on Ubuntu. See [successful CI run](https://github.com/mudit94/TaxHub/actions/runs/50105576758). Manual browser acceptance checks remain to be recorded.
 
 ## Submission boundaries
 
