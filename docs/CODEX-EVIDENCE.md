@@ -59,7 +59,9 @@ On 17 December 2026, all **11 automated tests passed** locally with Node.js v26.
 
 GitHub Actions also completed successfully on [submission commit cd50935](https://github.com/mudit94/TaxHub/commit/cd509355c64b1ec911de7b12ca7d9acb64b8602c) with Node.js 24 on Ubuntu. See [successful CI run](https://github.com/mudit94/TaxHub/actions/runs/50105576758).
 
-Manual browser acceptance was completed on 17 December 2026. All nine checklist areas were exercised, with the mobile layout defect corrected and retested locally. Production generation returned a source-backed response, and a controlled local failure returned the original source passage. The [detailed acceptance record](REVIEW.md#manual-acceptance-checklist-and-results) reports the individual results, example figures, privacy verification scope and viewport sizes.
+Manual browser acceptance was completed on 17 December 2026. All nine checklist areas were exercised, with the mobile layout defect corrected and retested locally and on the published Netlify site. Production generation returned a source-backed response, and a controlled local failure returned the original source passage. The [detailed acceptance record](REVIEW.md#manual-acceptance-checklist-and-results) reports the individual results, example figures, privacy verification scope and viewport sizes.
+
+All 11 tests passed again after the acceptance changes. The [acceptance commit](https://github.com/mudit94/TaxHub/commit/7fa5c70286366ca9b0efe48237642b1debad0728) also passed [GitHub Actions](https://github.com/mudit94/TaxHub/actions/runs/50107360829). A fresh visit to the live Netlify glossary confirmed the corrected mobile panel's 12-pixel margins and working Escape key focus restoration.
 
 ## Submission boundaries
 
