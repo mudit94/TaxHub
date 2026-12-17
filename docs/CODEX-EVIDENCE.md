@@ -1,0 +1,60 @@
+# Build with Codex — TaxHub evidence pack
+
+- **Project** — TaxHub
+- **Repository** — [mudit94/TaxHub](https://github.com/mudit94/TaxHub)
+- **Repository creation** — 15 December 2026, confirmed through GitHub repository metadata.
+- **Evidence prepared** — 17 December 2026
+
+## Problem and intended users
+
+People exploring taxes across countries often need to navigate multiple sources and unfamiliar terminology. TaxHub assembles country guides, educational calculators, deadlines and planning tools, with links to relevant authorities and site guidance. The target audience includes individuals researching tax, employees, self-employed people and people planning an international move.
+
+## Lifecycle evidence
+
+The following table combines repository history with the December 17 submission-preparation work. Early stages are reconstructed from the implemented product and commits. They are not records of separate earlier Codex sessions.
+
+| Stage | Work and evidence |
+| --- | --- |
+| Understand | Defined the problem and intended audience above. The original product embeds country resources and guidance in [data.js](../data.js). |
+| Plan | Defined a dependency-free SPA, country-specific modules, scoped estimates and an optional server-side generation path. See [README](../README.md) and [AGENTS.md](../AGENTS.md). |
+| Build | Initial website, persistent chatbot, Netlify generation, error reporting and glossary expansion are recorded in the commits below. |
+| Test | Added the reproducible Node test suite in [tests](../tests). It requires no API key. See the verification record below. |
+| Review | Conducted a source review of the calculator, retrieval, API and storage paths. Recorded findings and manual checks in [REVIEW.md](REVIEW.md). |
+| Document | Created setup and architecture documentation, a contributor guide reference and this evidence pack. |
+| Ship | Confirmed the existing GitHub repository is public. A runnable local preview is provided; the automated server smoke test verifies it. Netlify function configuration is present. |
+| Automate | Added [GitHub Actions CI](../.github/workflows/ci.yml) for pushes, pull requests, manual runs and weekly regression checks. |
+
+## Historical commit evidence
+
+| Date | Commit | Description |
+| --- | --- | --- |
+| 2026-12-15 | [18afa57](https://github.com/mudit94/TaxHub/commit/18afa57) | Initial TaxHub website |
+| 2026-12-15 | [70d252b](https://github.com/mudit94/TaxHub/commit/70d252b) | Site-wide TaxHub chatbot and source-backed answers |
+| 2026-12-16 | [4318197](https://github.com/mudit94/TaxHub/commit/4318197) | Chat placement clear of Netlify badge |
+| 2026-12-16 | [b49d7e3](https://github.com/mudit94/TaxHub/commit/b49d7e3) | OpenAI generation on Netlify |
+| 2026-12-16 | [399cc68](https://github.com/mudit94/TaxHub/commit/399cc68) | Chatbot upstream failure categories |
+| 2026-12-17 | [b58be62](https://github.com/mudit94/TaxHub/commit/b58be62) | Double taxation glossary definitions |
+
+## Codex capabilities and models
+
+| Capability | Evidence |
+| --- | --- |
+| Repository exploration and history inspection | Examined the actual Git history, file structure and source modules in preparation for submission. |
+| Code generation and editing | Wrote tests, CI, ignored local secrets and authoring documentation. |
+| Terminal execution | Ran the dependency-free Node test runner, checked syntax and verified Git whitespace. |
+| GitHub connector | Confirmed the public repository and creation timestamp using repository metadata. |
+| Review and documentation | Reviewed implementation paths and reported specific limitations in the review guide. |
+
+The submission preparation used **Codex (GPT-6, as identified in the assistant session)**. The precise Codex model variants used for the earlier commits were not recorded in the available history and should be filled from the original Codex session history if available.
+
+The product's optional generation is configured with the default model identifier `gpt-6.1-terra` in [chat-api.mjs](../chat-api.mjs), overridable with `OPENAI_MODEL`. This is a configuration value; the deployed runtime model and a live generation request were not independently verified.
+
+## Verification record
+
+Run `node --test` from the repository root to reproduce the automated checks. The API tests mock the provider and the local-server test runs with generation disabled. No real customer information or credentials are needed.
+
+On 17 December 2026, all **11 automated tests passed** locally with Node.js v26.14.0. JavaScript syntax checks passed for the repository scripts and tests. The local preview served the homepage, referenced scripts and styles, denied a request for Git configuration, and returned the expected unavailable status when generation was disabled. A GitHub-hosted workflow run and manual browser acceptance checks have yet to be recorded.
+
+## Submission boundaries
+
+The repository was publicly accessible during review. The challenge window's actual start date and individual eligibility remain for the project owner to confirm against the organizer's rules. The owner should also confirm the provenance of project content and absence of confidential employer or customer material. The live project URL was not supplied; the documented local preview provides the runnable alternative.
