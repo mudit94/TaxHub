@@ -2,6 +2,8 @@
 
 TaxHub is a free-to-access, browser-based guide to exploring international tax systems. It brings tax terminology, country resources, estimates and practical planning tools together in one place.
 
+**Live project:** [taxhub-cguu.netlify.app](https://taxhub-cguu.netlify.app/)
+
 ## Try it locally
 
 Install [Node.js 24 LTS](https://nodejs.org/). No packages, account or API key are required for the core app.

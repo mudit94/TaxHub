@@ -2,6 +2,7 @@
 
 - **Project** — TaxHub
 - **Repository** — [mudit94/TaxHub](https://github.com/mudit94/TaxHub)
+- **Live project** — [TaxHub on Netlify](https://taxhub-cguu.netlify.app/)
 - **Repository creation** — 15 December 2026, confirmed through GitHub repository metadata.
 - **Evidence prepared** — 17 December 2026
 
@@ -19,9 +20,9 @@ The following table combines repository history with the December 17 submission-
 | Plan | Defined a dependency-free SPA, country-specific modules, scoped estimates and an optional server-side generation path. See [README](../README.md) and [AGENTS.md](../AGENTS.md). |
 | Build | Initial website, persistent chatbot, Netlify generation, error reporting and glossary expansion are recorded in the commits below. |
 | Test | Added the reproducible Node test suite in [tests](../tests). It requires no API key. See the verification record below. |
-| Review | Conducted a source review of the calculator, retrieval, API and storage paths. Recorded findings and manual checks in [REVIEW.md](REVIEW.md). |
+| Review | Conducted a source review of the calculator, retrieval, API and storage paths. Exercised the live browser journeys, corrected a mobile chat overflow defect, and recorded results in [REVIEW.md](REVIEW.md). |
 | Document | Created setup and architecture documentation, a contributor guide reference and this evidence pack. |
-| Ship | Confirmed the existing GitHub repository is public. A runnable local preview is provided; the automated server smoke test verifies it. Netlify function configuration is present. |
+| Ship | Confirmed the public GitHub repository and verified the [live Netlify deployment](https://taxhub-cguu.netlify.app/), including a generated chatbot answer and working citation. A runnable local preview is also documented. |
 | Automate | Added [GitHub Actions CI](../.github/workflows/ci.yml) for pushes, pull requests, manual runs and weekly regression checks. |
 
 ## Historical commit evidence
@@ -43,11 +44,12 @@ The following table combines repository history with the December 17 submission-
 | Code generation and editing | Wrote tests, CI, ignored local secrets and authoring documentation. |
 | Terminal execution | Ran the dependency-free Node test runner, checked syntax and verified Git whitespace. |
 | GitHub connector | Confirmed the public repository and creation timestamp using repository metadata. |
+| Browser computer use | Tested production navigation, calculators, payments, planning, chat, storage persistence, export and responsive layout. Verified local fallback with a mocked upstream failure and retested the mobile layout correction. |
 | Review and documentation | Reviewed implementation paths and reported specific limitations in the review guide. |
 
 The submission preparation used **Codex (GPT-6, as identified in the assistant session)**. The precise Codex model variants used for the earlier commits were not recorded in the available history and should be filled from the original Codex session history if available.
 
-The product's optional generation is configured with the default model identifier `gpt-6.1-terra` in [chat-api.mjs](../chat-api.mjs), overridable with `OPENAI_MODEL`. This is a configuration value; the deployed runtime model and a live generation request were not independently verified.
+The product's optional generation is configured with the default model identifier `gpt-6.1-terra` in [chat-api.mjs](../chat-api.mjs), overridable with `OPENAI_MODEL`. Live generation was verified through the browser. The deployed runtime model identifier was not independently verified.
 
 ## Verification record
 
@@ -55,8 +57,10 @@ Run `node --test` from the repository root to reproduce the automated checks. Th
 
 On 17 December 2026, all **11 automated tests passed** locally with Node.js v26.14.0. JavaScript syntax checks passed for the repository scripts and tests. The local preview served the homepage, referenced scripts and styles, denied a request for Git configuration, and returned the expected unavailable status when generation was disabled.
 
-GitHub Actions also completed successfully on [submission commit cd50935](https://github.com/mudit94/TaxHub/commit/cd509355c64b1ec911de7b12ca7d9acb64b8602c) with Node.js 24 on Ubuntu. See [successful CI run](https://github.com/mudit94/TaxHub/actions/runs/50105576758). Manual browser acceptance checks remain to be recorded.
+GitHub Actions also completed successfully on [submission commit cd50935](https://github.com/mudit94/TaxHub/commit/cd509355c64b1ec911de7b12ca7d9acb64b8602c) with Node.js 24 on Ubuntu. See [successful CI run](https://github.com/mudit94/TaxHub/actions/runs/50105576758).
+
+Manual browser acceptance was completed on 17 December 2026. All nine checklist areas were exercised, with the mobile layout defect corrected and retested locally. Production generation returned a source-backed response, and a controlled local failure returned the original source passage. The [detailed acceptance record](REVIEW.md#manual-acceptance-checklist-and-results) reports the individual results, example figures, privacy verification scope and viewport sizes.
 
 ## Submission boundaries
 
-The repository was publicly accessible during review. The challenge window's actual start date and individual eligibility remain for the project owner to confirm against the organizer's rules. The owner should also confirm the provenance of project content and absence of confidential employer or customer material. The live project URL was not supplied; the documented local preview provides the runnable alternative.
+The repository and live application were publicly accessible during review. The challenge window's actual start date and individual eligibility remain for the project owner to confirm against the organizer's rules. The owner should also confirm the provenance of project content and absence of confidential employer or customer material. The documented local preview remains available as a runnable alternative.

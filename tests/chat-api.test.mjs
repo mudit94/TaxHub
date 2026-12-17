@@ -23,6 +23,7 @@ test('grounded responses trim text and retain only valid source indices', async 
     assert.equal(request.model, 'test-model');
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
+    assert.deepEqual(JSON.parse(request.input), JSON.parse(payload));
     return Response.json({output: [{content: [{type: 'output_text',
       text: JSON.stringify({answer: ' Use the checklist. ', citations: [0, -1, 4]})}]}]});
   });

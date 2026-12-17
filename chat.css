@@ -25,8 +25,9 @@
 #chat-panel small{text-align:center;color:var(--muted);padding:9px 10px 14px;font-size:11px}
 @media(max-width:650px){
   #chat{right:12px}
+  #chat:has(#chat-panel:not([hidden])){left:12px}
   #chat-toggle{padding:0;width:52px;justify-content:center}
   #chat-toggle span{display:none}
-  #chat-panel{width:calc(100vw - 24px);height:min(580px,calc(100dvh - var(--chat-bottom) - 12px))}
+  #chat-panel{width:100%;height:min(580px,calc(100dvh - var(--chat-bottom) - 12px))}
   .footer-inner{padding-bottom:76px}
 }

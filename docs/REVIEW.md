@@ -18,20 +18,20 @@ Remaining review areas:
 - Browser local storage can expose saved estimates or quotes to other people using the same browser profile.
 - The automated suite does not exercise a real model, responsive rendering or full browser interaction.
 
-## Manual acceptance checklist
+## Manual acceptance checklist and results
 
-Use synthetic figures and run the local preview.
+Completed on 17 December 2026 using the browser on [the public Netlify site](https://taxhub-cguu.netlify.app/) and a temporary local preview for controlled API failure. All figures and chat prompts were synthetic. These checks exercise the app's behaviour and the displayed source links.
 
-| Area | Check |
+| Area | Result and evidence |
 | --- | --- |
-| Navigation | Open country, calculator, glossary and planning routes and use browser Back. |
-| Calculator | Select each supported country, vary income and employment type, inspect tax-year label and sources. |
-| Payments | Enter no payment, a partial payment and a payment above the estimate. |
-| Planning | Save and compare scenarios, tick filing checklist items, export selected calendar events. |
-| Chat | Ask for a definition, ask for the current tax year and clarify the country, ask an unrelated question, follow a source link. |
-| API fallback | Enable generation in a test environment and simulate a failed request. Confirm local guidance remains available. |
-| Responsive layout | Check narrow and wide viewports, navigation, keyboard focus and chatbot placement. |
-| Privacy | Confirm browser storage and API requests contain only expected data and never a secret. |
-| Deployment | Confirm the deployed site or local preview loads and its navigation and chatbot operate. |
+| Navigation | **Pass.** Opened the UK country guide, calculator, glossary and planning links. Browser Back returned from the glossary to the UK calculator. |
+| Calculator | **Pass.** Selected Australia, India, the US and the UK; calculated employee and self-employed estimates with synthetic annual incomes of 50,000 and 60,000 (800,000 and 900,000 for India) in their respective currencies. Each displayed a tax-year label, jurisdiction scope and authority links. |
+| Payments | **Pass.** UK employee gross pay 50,000: blank payment displayed no payment section, payment of 1,000 displayed 6,486 balance due, and payment of 10,000 displayed 2,514 potential refund. |
+| Planning | **Pass.** Compared two UK scenarios (50,000 and 60,000 gross), including a take-home difference of 5,837.80. The filing checklist showed 1 of 4 steps checked. Selecting two deadline events started a browser calendar download and displayed a two-date confirmation. |
+| Chat | **Pass.** Defined double taxation; requested the current financial year, selected the UK after clarification, and received a generated answer citing the UK calculator. The citation opened that route and chat history remained available. An off-topic spacecraft query received the site-scope response. |
+| API fallback | **Pass.** Started an isolated local preview with generation enabled and a mock upstream HTTP 503 response. The browser presented the original UK calculator passage and its citation when generation failed. No production key or service configuration was changed. |
+| Responsive layout | **Pass after fix.** Checked desktop 1280×720 and mobile 390×844 viewports. The mobile menu opened using Enter, navigation worked and opening chat focused its input. Initially the panel extended about 3 pixels beyond the viewport; a CSS fix restored 12-pixel horizontal margins in local retesting. |
+| Privacy | **Pass with scope.** Reloading preserved both synthetic scenarios; removed both through the comparison UI afterward. Inspected client storage and API request construction in source and verified the provider request contains the expected question, country and public source passages using a mock assertion. Secrets are read server-side and excluded from browser requests. No direct capture of production network payloads or inspection of provider retention policies was conducted. |
+| Deployment | **Pass.** Public HTTPS app rendered and the Netlify [chat status endpoint](https://taxhub-cguu.netlify.app/api/chat) returned enabled=true. The live chatbot returned a generated answer with a working site citation. |
 
-The checklist is a repeatable acceptance procedure. Completion of individual manual checks should be recorded with the date and result.
+The manual verification covers representative journeys and the existing estimates. It does not constitute an independent audit of current tax law, all third-party linked pages, every device or the deployed OpenAI model identifier.
