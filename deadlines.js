@@ -96,14 +96,17 @@ function deadlineCalendarText(code, entries) {
 const deadlineDownloadHelp = 'Choose a country and employment type. Select the deadlines that apply and click “Download selected dates”, or click “Download all dates shown”. Import the downloaded .ics file into your calendar.';
 
 function renderDeadlines(code) {
+  if (!Object.hasOwn(deadlineModels,code)) {
+    return renderPendingPlanningTool(code, 'deadlines', 'Tax deadline calendar',
+      'Verified filing and payment dates are pending for this country. Check the local tax authority for the dates that apply to you.', 'deadline-country');
+  }
   const {scope,entries} = deadlineModels[code];
   const country = byCode.get(code).name;
-  const sortedCodes = Object.keys(deadlineModels).sort((a,b) => byCode.get(a).name.localeCompare(byCode.get(b).name));
   const dateFormat = new Intl.DateTimeFormat('en-GB', {day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const sorted = [...entries].sort((a,b) => a.date.localeCompare(b.date));
   main.innerHTML = heading(`Tax deadline calendar for ${country}`, `Individual income tax dates for ${taxModels[code].year}.`) +
     `<section class="panel deadline-controls" aria-label="Filter deadlines">
-      <label>Country<select id="deadline-country">${sortedCodes.map(key => `<option value="${key}" ${key === code ? 'selected' : ''}>${byCode.get(key).name}</option>`).join('')}</select></label>
+      <label>Country<select id="deadline-country">${planningCountryOptions(code)}</select></label>
       <label>Employment type<select id="deadline-employment"><option value="both">All individuals</option><option value="employee">Employee</option><option value="self">Self-employed</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
       <p class="description">${scope}</p>
     </section>

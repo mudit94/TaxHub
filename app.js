@@ -97,7 +97,7 @@ function renderCountry(country) {
   ] : [];
   main.innerHTML = `<a class="text-link back" href="#explore">${icon('back')} Explore countries</a>
     <div class="section-head"><div class="detail-head">${flag(country)}<div><h1>${country.name}</h1><p>${country.region} · Tax guide</p></div></div>
-    <div class="actions">${bookmark(country,true)}${calculatorLink(country.code)}${savingsLink(country.code)}${Object.hasOwn(filingModels,country.code) ? `<a href="#planning/${country.code}" class="secondary">Planning tools</a>` : ''}<a href="#advisors/${country.code}" class="primary">${icon('briefcase')} Find a CA</a></div></div>
+    <div class="actions">${bookmark(country,true)}${calculatorLink(country.code)}${savingsLink(country.code)}<a href="#planning/${country.code}" class="secondary">Planning tools</a><a href="#advisors/${country.code}" class="primary">${icon('briefcase')} Find a CA</a></div></div>
     <p class="description">${guide ? 'Headline rates for orientation. Your actual rate depends on the tax year and your circumstances.' : slug ? 'Use these starting points to explore the country’s tax rules.' : 'A country-specific summary is pending. Use this checklist when researching local rules or speaking with a tax professional.'}</p>
     <div class="detail-grid">${topics.map((topic,i) => `<article class="panel">${guide ? `<div class="metric">${guide.rates[i]}</div>` : ''}<h3>${topic}</h3><p>${guide?.notes[i] || primers[i]}</p>${links[i] ? `<div class="source-row">${ext(links[i][1], links[i][0])}</div>` : ''}</article>`).join('')}</div>
     <section class="panel"><h2>Tax references</h2><div class="actions source-row">${guide ? ext(...guide.authority) : ''}${ext(slug ? 'PwC country summary' : 'PwC Worldwide Tax Summaries index',source)}<a class="text-link" href="#moving/${country.code}">Moving to this country ${icon('arrow')}</a>${country.code === 'GB' ? ir35Link() : ''}</div></section>`;
@@ -226,8 +226,8 @@ function render() {
   else if (route === 'glossary') renderGlossary(code);
   else if (route === 'planning') renderPlanning(code);
   else if (route === 'ir35') renderIR35();
-  else if (route === 'filing') renderFiling(Object.hasOwn(filingModels,code) ? code : 'GB');
-  else if (route === 'deadlines') renderDeadlines(Object.hasOwn(deadlineModels,code) ? code : 'GB');
+  else if (route === 'filing') renderFiling(country?.code || 'GB');
+  else if (route === 'deadlines') renderDeadlines(country?.code || 'GB');
   else if (route === 'scenarios') renderScenarios();
   else if (route === 'moving') renderMoving(country?.code || 'GB');
   else if (route === 'quotes') renderQuotes(country?.code);

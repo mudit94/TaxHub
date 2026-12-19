@@ -108,6 +108,10 @@ function getFilingProgress(key, steps) {
 }
 
 function renderFiling(code) {
+  if (!Object.hasOwn(filingModels,code)) {
+    return renderPendingPlanningTool(code, 'filing', 'Filing checklist',
+      'A country-specific filing checklist is pending. Use the resources below to verify your local filing requirements.', 'filing-country');
+  }
   const {office, portal, note, shared, ...profiles} = filingModels[code];
   const country = byCode.get(code);
   const year = taxModels[code].year;
@@ -115,7 +119,7 @@ function renderFiling(code) {
 
   main.innerHTML = heading(`Filing checklist for ${country.name}`, 'Work through the steps that apply to you and open the official guidance when you need it.', `<a class="secondary" href="#calculator/${code}">Estimate your tax</a>`) +
     `<section class="panel filing-filters" aria-label="Checklist settings">
-      <label>Country<select id="filing-country">${Object.keys(filingModels).sort((a,b) => byCode.get(a).name.localeCompare(byCode.get(b).name)).map(key => `<option value="${key}" ${key === code ? 'selected' : ''}>${byCode.get(key).name}</option>`).join('')}</select></label>
+      <label>Country<select id="filing-country">${planningCountryOptions(code)}</select></label>
       <label>Employment type<select id="filing-employment"><option value="employee">Employee</option><option value="self">Self-employed / sole trader</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
       <div class="filing-year"><strong>Tax year</strong><span>${year}</span></div>
     </section>

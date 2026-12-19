@@ -166,3 +166,24 @@ test('saved scenarios reject corrupt and non-finite records', () => {
   storage.set('taxhub-tax-scenarios', JSON.stringify([{code: 'GB'}, {code: 'XX'}]));
   assert.equal(run('readTaxScenarios().length'), 0);
 });
+
+
+test('country pickers list the full TaxHub catalogue and unsupported planning tools keep the selected country', () => {
+  const codes = evaluate('countries.map(country => country.code)');
+  for (const markup of [run('planningCountryOptions("DE")'), run('calculatorCountryPicker("DE")')]) {
+    assert.deepEqual([...markup.matchAll(/<option value="([A-Z]{2})"/g)].map(match => match[1]), codes);
+    assert.match(markup, /<option value="DE"\s+selected/);
+  }
+  run(`const main = {innerHTML:'',querySelector: () => ({addEventListener() {}})};
+    const heading = (title, subtitle) => title + ' ' + subtitle;
+    const ext = (label,url) => '<a href="'+url+'">'+label+'</a>';`);
+  for (const [renderer, title] of [['renderFiling', 'Filing checklist'], ['renderDeadlines', 'Tax deadline calendar']]) {
+    const markup = run(`${renderer}("DE"); main.innerHTML`);
+    assert.match(markup, new RegExp(title + ' for Germany'));
+    assert.match(markup, /pending/);
+    assert.deepEqual([...markup.matchAll(/<option value="([A-Z]{2})"/g)].map(match => match[1]), codes);
+    assert.match(markup, /<option value="DE" selected/);
+    assert.match(markup, /#country\/DE/);
+    assert.doesNotMatch(markup, /download-all-deadlines/);
+  }
+});

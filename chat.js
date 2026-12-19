@@ -158,7 +158,8 @@
       }]);
     }
     if (/\b(download|export|import|add)\b/.test(q) && /\b(deadlines?|calendar|ics)\b/.test(q)) {
-      const path = deadlineModels[code] ? 'deadlines/' + code : 'deadlines';
+      const path = country ? 'deadlines/' + code : 'deadlines';
+      if (country && !deadlineModels[code]) return message('Verified calendar dates are pending for '+country.name+'. Check the local guidance on its calendar page.', [['Tax deadline calendar',path]]);
       return message(deadlineDownloadHelp, [['Tax deadline calendar', path]]);
     }
     const filing = filingModels[code];
@@ -247,6 +248,9 @@
         return message(preset.bands.length ? 'The calculator for '+country.name+' pre-fills a reference tax year and marginal bands. Check that the rates and allowances apply to you before calculating.' : 'The calculator for '+country.name+' needs local annual tax bands. Check the applicable rules before calculating.', [[country.name+' tax calculator','calculator/'+code]]);
       }
       if (models && !Object.hasOwn(models,code)) {
+        if (country && ['filing','deadlines'].includes(path)) {
+          return message('Country-specific '+label.toLowerCase()+' guidance is pending for '+country.name+'. Check local guidance through its planning page.', [[label+' · '+country.name,path+'/'+code]]);
+        }
         pending = q;
         return message((country ? label+' isn’t available for '+country.name+'. ' : '')+'Which country should I use?', country ? [source] : [],
           Object.keys(models).map(key => byCode.get(key)?.name).filter(Boolean));

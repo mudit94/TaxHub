@@ -348,7 +348,7 @@ function renderCalculator(code) {
       <label>Annual eligible old-regime deductions (optional)<input name="indiaDeductions" type="number" min="0" max="1200000000" step=".01" placeholder="0"><small>Enter the eligible total after applying individual limits. The calculator applies the salary standard deduction separately.</small></label>`,
     AU: `<label class="calc-check calc-wide" id="au-standard-work"><input type="checkbox" name="standardWorkDeduction" checked><span>Apply the eligible employee work-expense standard deduction (up to A$1,000)<small>When selected, enter only work expenses covered by the standard deduction. The estimate uses the higher amount.</small></span></label>`
   };
-  main.innerHTML = heading('Salary tax calculator',`Estimate tax on employment or self-employment income in ${byCode.get(code).name}.`, `<div class="actions">${Object.hasOwn(savingsGuides,code) ? savingsLink(code) : ''}${Object.hasOwn(filingModels,code) ? filingChecklistLink(code) : ''}</div>`) +
+  main.innerHTML = heading('Salary tax calculator',`Estimate tax on employment or self-employment income in ${byCode.get(code).name}.`, `<div class="actions">${Object.hasOwn(savingsGuides,code) ? savingsLink(code) : ''}${filingChecklistLink(code)}</div>`) +
     `<div class="calc-layout"><section class="panel">
       <h2>Income details</h2>
       <form id="tax-form" class="calc-fields">
@@ -511,7 +511,7 @@ function renderLocalRateCalculator(code) {
   const referenceDescription = preset.verified ? preset.note : presetBands
     ? `${preset.note || 'The year and bands are prefilled from a published international reference.'} TaxHub has not independently verified the full schedule. Confirm the annual thresholds, current local rules and applicable allowances before calculating.`
     : 'A reliable annual local-currency schedule is not available for this country yet. Enter the applicable tax year and official bands.';
-  main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`, savingsLink(code)) +
+  main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`, `<div class="actions">${savingsLink(code)}${filingChecklistLink(code)}</div>`) +
     `<div class="calc-layout"><section class="panel"><h2>Income details</h2>
       <p class="description">${referenceDescription}${preset.reviewed ? ` Reference review date: ${preset.reviewed}.` : ''}</p>
       <form id="local-tax-form" class="calc-fields">
