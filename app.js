@@ -145,7 +145,10 @@ function renderAdvisorDirectories(country) {
   const directories = [
     ['globe','IFAC member organizations',`Find the professional accounting body for ${location}, then check its directory or contact it for help.`,'Find a local accounting body',ifac],
     ['search','ICAEW chartered accountants',`Search for ICAEW members and firms by name or location. Enter ${location} or a city to narrow the search.`,'Search ICAEW', 'https://find.icaew.com/'],
-    ['briefcase','ACCA accountancy firms','Search for firms by location or name. Check each firm’s certificates and services before contacting it.','Search ACCA firms','https://www.accaglobal.com/gb/en/member/find-an-accountant/find-firm.html']
+    ['briefcase','ACCA accountancy firms','Search for firms by location or name. Check each firm’s certificates and services before contacting it.','Search ACCA firms','https://www.accaglobal.com/gb/en/member/find-an-accountant/find-firm.html'],
+    ['globe','BDO global locations','Find the network office serving your country and ask about local tax professionals.','Browse BDO offices','https://www.bdo.global/en-gb/global-locations?locations=global'],
+    ['briefcase','PKF Global firms','Find member offices and their published contact names.','Browse PKF firms','https://pkf.com/pkf-firms/'],
+    ['search','LinkedIn professionals',`Search for chartered and certified accountants in ${location}. Check current location and practising status on each profile.`,'Search LinkedIn',`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent('chartered accountant ' + (country?.name || ''))}`]
   ];
   return `<section class="advisor-directories" aria-labelledby="advisor-directories-heading">
     <h2 id="advisor-directories-heading">Search professional directories</h2>
@@ -160,33 +163,44 @@ function renderAdvisorDirectories(country) {
 }
 function advisorCard(person) {
   const country = byCode.get(person.country);
-  const location = country ? [person.city,country.name].filter(Boolean).join(', ') : 'Remote practice';
+  const location = person.kind === 'regional' ? `Serves ${country.name}${person.city ? ' · Based in ' + person.city : ''}` :
+    country ? [person.city,country.name].filter(Boolean).join(', ') : 'Remote practice';
+  const isIndividual = !person.kind || person.kind === 'network';
+  const linkedInSearch = 'https://www.linkedin.com/search/results/people/?keywords=' +
+    encodeURIComponent([person.name, person.firm, country?.name].filter(Boolean).join(' '));
+  const initials = person.name.split(/\s+/).slice(0,2).map(word => word[0]).join('');
   return `<article class="card advisor-profile"><div class="card-head">
-      <span class="advisor-icon" aria-hidden="true">${person.name.split(' ').map(word => word[0]).join('')}</span>
+      <span class="advisor-icon" aria-hidden="true">${initials}</span>
       <div><h3>${person.name}</h3><p>${person.title}</p></div>
     </div>
     <p class="advisor-location">${location}${person.firm ? ' · ' + person.firm : ''}</p>
     ${person.note ? `<p class="advisor-note">${person.note}</p>` : ''}
-    <div class="advisor-links"><a class="text-link" href="mailto:${person.email}">${icon('mail')} ${person.email}</a>
-      ${ext('LinkedIn', 'https://www.linkedin.com/in/' + person.linkedin)}
+    <div class="advisor-links">${person.email ? `<a class="text-link" href="mailto:${person.email}" aria-label="${person.emailLabel || 'Public email'}: ${person.email}">${icon('mail')} ${person.email}</a>` : '<span class="description">Public email unavailable</span>'}
+      ${person.linkedin ? ext('LinkedIn profile', 'https://www.linkedin.com/in/' + person.linkedin) : isIndividual ? ext('Search LinkedIn', linkedInSearch) : ''}
       ${ext(person.sourceLabel || 'Profile source',person.source)}${person.registry ? ext('Professional register',person.registry) : ''}
     </div>
-    ${person.quote === false ? '' : `<div class="card-foot"><span class="description">Pricing on request</span><button class="secondary" type="button" data-quote="${advisors.indexOf(person)}">Request a quote ${icon('arrow')}</button></div>`}</article>`;
+    ${person.email && person.quote !== false ? `<div class="card-foot"><span class="description">Pricing on request</span><button class="secondary" type="button" data-quote="${advisors.indexOf(person)}">Request a quote ${icon('arrow')}</button></div>` :
+      `<div class="card-foot"><span class="description">Availability to be confirmed</span>${ext(person.linkedin ? 'View contact profile' : 'Find contact details',person.source)}</div>`}</article>`;
 }
 function renderAdvisors(country) {
-  const list = country ? advisors.filter(person => person.country === country.code) : advisors;
-  main.innerHTML = heading(country ? `Find a CA in ${country.name}` : 'Find a tax professional', 'Browse public profiles by practice location. Check each professional’s credentials, services and availability before engaging them.', `<a class="secondary" href="#quotes${country ? '/' + country.code : ''}">Compare quotes ${icon('arrow')}</a>`) +
+  const list = country ? advisors.filter(person => person.country === country.code) :
+    [...advisors].sort((a,b) => (byCode.get(a.country)?.name || 'Remote practice').localeCompare(byCode.get(b.country)?.name || 'Remote practice'));
+  const coveredCountries = new Set(advisors.map(person => person.country).filter(Boolean)).size;
+  main.innerHTML = heading(country ? `Find a CA in ${country.name}` : 'Find a tax professional', `Search individual professional profiles, accounting firms and directory referrals for ${coveredCountries} of ${countries.length} jurisdictions. Check credentials, services and availability before engaging any contact.`, `<a class="secondary" href="#quotes${country ? '/' + country.code : ''}">Compare quotes ${icon('arrow')}</a>`) +
     `<section class="panel advisor-filters" aria-label="Filter professional profiles">
-      <label>Current practice country<select id="advisor-country"><option value="">All listed countries</option>${countries.map(item => `<option value="${item.code}" ${item === country ? 'selected' : ''}>${item.name}</option>`).join('')}</select></label>
+      <label>Country or jurisdiction served<select id="advisor-country"><option value="">All listed countries</option>${countries.map(item => `<option value="${item.code}" ${item === country ? 'selected' : ''}>${item.name}</option>`).join('')}</select></label>
       <label>Search profiles<input type="search" id="advisor-query" placeholder="Name, city, firm or specialty"></label>
     </section>` +
     (country?.code === 'GB' ? `<p class="description">Ask whether the adviser handles IR35 status reviews, off-payroll PAYE or limited company filings. ${ir35Link()}</p>` : '') +
-    '<section class="advisor-profiles" aria-labelledby="advisor-profiles-heading"><h2 id="advisor-profiles-heading">Professionals listed on TaxHub</h2><p id="advisor-profile-count" class="description" role="status"></p><div id="advisor-profile-results"></div></section>' +
+    '<section class="advisor-profiles" aria-labelledby="advisor-profiles-heading"><h2 id="advisor-profiles-heading">Professionals and accounting contacts</h2><p id="advisor-profile-count" class="description" role="status" tabindex="-1"></p><div id="advisor-profile-results"></div><div id="advisor-pagination"></div></section>' +
     renderAdvisorDirectories(country);
 
   const searchProfiles = main.querySelector('#advisor-query');
   const count = main.querySelector('#advisor-profile-count');
   const results = main.querySelector('#advisor-profile-results');
+  const pagination = main.querySelector('#advisor-pagination');
+  let page = 1;
+  let pageSize = listPageSizes[0];
   function showProfiles() {
     const words = normalize(searchProfiles.value).split(/\s+/).filter(Boolean);
     const matches = list.filter(person => {
@@ -194,7 +208,12 @@ function renderAdvisors(country) {
       const details = normalize([person.name,person.title,person.city,person.firm,location?.name,location?.aliases].filter(Boolean).join(' '));
       return words.every(word => details.includes(word));
     });
-    count.textContent = `${matches.length} ${matches.length === 1 ? 'profile' : 'profiles'}`;
+    const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+    page = Math.min(page,pageCount);
+    const start = (page - 1) * pageSize;
+    const visible = matches.slice(start,start + pageSize);
+    count.textContent = matches.length ? `Showing ${start + 1}–${start + visible.length} of ${matches.length} contacts · Page ${page} of ${pageCount}` : '0 matching contacts';
+    pagination.innerHTML = matches.length > 12 ? listPagination({page,pageSize,pageCount,key:'advisor',itemLabel:'Contacts',navLabel:'Advisor pages'}) : '';
     if (!matches.length) {
       results.innerHTML = list.length
         ? '<div class="empty"><h3>No matching profiles</h3><p>Try another name, city, firm or specialty.</p></div>'
@@ -202,16 +221,30 @@ function renderAdvisors(country) {
       return;
     }
     if (country) {
-      results.innerHTML = `<div class="grid">${matches.map(advisorCard).join('')}</div>`;
+      results.innerHTML = `<div class="grid">${visible.map(advisorCard).join('')}</div>`;
       return;
     }
-    const practiceCountries = countries.filter(item => matches.some(person => person.country === item.code));
-    const groups = practiceCountries.map(item => [item.name,matches.filter(person => person.country === item.code)]);
-    const remote = matches.filter(person => !person.country);
+    const practiceCountries = countries.filter(item => visible.some(person => person.country === item.code));
+    const groups = practiceCountries.map(item => [item.name,visible.filter(person => person.country === item.code)]);
+    const remote = visible.filter(person => !person.country);
     if (remote.length) groups.push(['Remote practice · Location unconfirmed',remote]);
     results.innerHTML = groups.map(([label, people]) => `<section class="advisor-profile-group"><h3>${label}</h3><div class="grid">${people.map(advisorCard).join('')}</div></section>`).join('');
   }
-  searchProfiles.addEventListener('input', showProfiles);
+  searchProfiles.addEventListener('input', () => { page = 1; showProfiles(); });
+  pagination.addEventListener('click', event => {
+    const button = event.target.closest('[data-advisor-page]');
+    if (!button) return;
+    page = Number(button.dataset.advisorPage);
+    showProfiles();
+    count.focus();
+  });
+  pagination.addEventListener('change', event => {
+    if (event.target.id !== 'advisor-page-size') return;
+    pageSize = Number(event.target.value);
+    page = 1;
+    showProfiles();
+    count.focus();
+  });
   showProfiles();
 }
 function render() {

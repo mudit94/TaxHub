@@ -13,12 +13,23 @@ const context = vm.createContext({
   document: {querySelector: () => ({querySelector: () => ({textContent: 'TaxHub guidance'})})}
 });
 const run = code => vm.runInContext(code, context);
-for (const file of ['data', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
+for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
   'filing', 'deadlines', 'scenarios', 'moving', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
 run("const byCode = new Map(countries.map(country => [country.code, country]));");
 const evaluate = code => JSON.parse(JSON.stringify(run(code)));
+
+test('advisor contacts use supported jurisdictions and distinguish sourced profiles from referrals', () => {
+  const entries = evaluate('advisors');
+  assert.ok(new Set(entries.map(person => person.country).filter(Boolean)).size >= 197);
+  assert.ok(entries.every(person => person.country === null || run(`byCode.has(${JSON.stringify(person.country)})`)));
+  assert.ok(entries.every(person => person.name && person.title && /^https:\/\//.test(person.source)));
+  assert.ok(entries.filter(person => person.kind === 'network').every(person => person.quote === false && !person.email));
+  assert.ok(entries.some(person => person.country === 'MY' && person.linkedin && person.email));
+  assert.ok(entries.some(person => person.country === 'NR' && person.linkedin && person.quote === false));
+  assert.ok(entries.some(person => person.country === 'KP' && person.kind === 'regional'));
+});
 
 test('progressive bands charge only income within each band', () => {
   assert.equal(run('bandTax(100, [[100, 0], [200, .1], [Infinity, .2]])'), 0);
