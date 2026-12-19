@@ -5,3 +5,8 @@ node_modules/
 .netlify/
 coverage/
 *.log
+
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/public/taxhub-runtime.js

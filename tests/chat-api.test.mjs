@@ -56,4 +56,7 @@ test('Netlify endpoint supports status checks, rejects unsupported methods and d
   assert.equal((await chat(new Request(url, {method: 'POST', body: payload}))).status, 503);
   process.env.OPENAI_API_KEY = 'test';
   assert.equal((await chat(new Request(url, {method: 'POST', body: payload}))).status, 403);
+  const headers = {origin: 'https://example.test', 'content-type': 'application/json'};
+  assert.equal((await chat(new Request(url, {method: 'POST', headers, body: 'x'.repeat(16001)}))).status, 413);
+  assert.equal((await chat(new Request(url, {method: 'POST', headers, body: '{}'}))).status, 400);
 });

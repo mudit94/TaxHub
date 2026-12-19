@@ -15,44 +15,7 @@ const paths = {
   close:'<path d="m6 6 12 12M18 6 6 18"/>'
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
-document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
-const themeToggle = document.querySelector('#theme-toggle');
-function applyTheme(theme) {
-  const dark = theme === 'dark';
-  document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#121d31' : '#ffffff';
-  themeToggle.setAttribute('aria-pressed', String(dark));
-  themeToggle.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
-  themeToggle.innerHTML = icon(dark ? 'sun' : 'moon');
-}
-applyTheme(document.documentElement.dataset.theme || 'light');
-themeToggle.hidden = false;
-themeToggle.addEventListener('click', () => {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  applyTheme(theme);
-  try { localStorage.setItem('taxhub-theme', theme); } catch {}
-});
-const menuToggle = document.querySelector('#menu-toggle');
-const navigation = document.querySelector('#main-navigation');
-function setMenuOpen(open) {
-  const restoreFocus = !open && navigation.contains(document.activeElement) && menuToggle.getClientRects().length;
-  menuToggle.setAttribute('aria-expanded', String(open));
-  menuToggle.innerHTML = icon(open ? 'close' : 'menu');
-  if (restoreFocus) menuToggle.focus();
-}
-menuToggle.hidden = false;
-menuToggle.addEventListener('click', () => setMenuOpen(menuToggle.getAttribute('aria-expanded') === 'false'));
-navigation.addEventListener('click', event => {
-  const link = event.target.closest('a');
-  if (link && link.hash === location.hash && menuToggle.getAttribute('aria-expanded') === 'true') setMenuOpen(false);
-});
-document.querySelector('.site-header').addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || menuToggle.getAttribute('aria-expanded') !== 'true') return;
-  setMenuOpen(false);
-  menuToggle.focus();
-});
 const main = document.querySelector('#main');
-const hero = document.querySelector('#hero');
 const search = document.querySelector('#search');
 const dialog = document.querySelector('#quote');
 const byCode = new Map(countries.map(country => [country.code, country]));
@@ -252,14 +215,12 @@ function render() {
   const country = byCode.get(code);
   const planningRoutes = ['planning','filing','deadlines','scenarios','moving','quotes','ir35'];
   const route = [...planningRoutes,'advisors','saved','calculator','savings','glossary'].includes(view) || (view === 'country' && country) ? view : 'explore';
-  hero.hidden = route !== 'explore';
-  document.querySelectorAll('[data-nav]').forEach(link => {
-    if (link.dataset.nav === (route === 'country' ? 'explore' : planningRoutes.includes(route) ? 'planning' : route)) link.setAttribute('aria-current','page');
-    else link.removeAttribute('aria-current');
-  });
-  const count = document.querySelector('#saved-count');
-  count.textContent = favorites.size;
-  count.hidden = !favorites.size;
+  window.taxHubView = {
+    route,
+    navigation: route === 'country' ? 'explore' : planningRoutes.includes(route) ? 'planning' : route,
+    favorites: favorites.size
+  };
+  window.dispatchEvent(new Event('taxhub:view'));
   if (route === 'calculator') renderCalculator(country?.code || 'GB');
   else if (route === 'savings') renderSavings(country ? code : 'GB');
   else if (route === 'glossary') renderGlossary(code);
@@ -346,7 +307,6 @@ dialog.addEventListener('submit', event => {
   location.href = `mailto:${activeQuote.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
 window.addEventListener('hashchange', () => {
-  setMenuOpen(false);
   render();
   window.scrollTo(0,0);
 });

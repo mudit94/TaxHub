@@ -11,7 +11,28 @@ export default async function chat(request) {
       request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
     return Response.json({error: 'Expected a same-origin JSON request'}, {status: 403, headers});
   }
-  const {status, ...reply} = await generateChatReply(await request.text(), key, process.env.OPENAI_MODEL);
+  let body = '';
+  try {
+    const reader = request.body?.pipeThrough(new TextDecoderStream()).getReader();
+    if (reader) {
+      try {
+        while (true) {
+          const {done, value} = await reader.read();
+          if (done) break;
+          body += value;
+          if (body.length > 16000) {
+            await reader.cancel();
+            return Response.json({error: 'Request too large'}, {status: 413, headers});
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    }
+  } catch {
+    return Response.json({error: 'Invalid request body'}, {status: 400, headers});
+  }
+  const {status, ...reply} = await generateChatReply(body, key, process.env.OPENAI_MODEL);
   return Response.json(reply, {status, headers});
 }
 

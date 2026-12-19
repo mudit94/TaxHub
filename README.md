@@ -6,12 +6,13 @@ TaxHub is a free-to-access, browser-based guide to exploring international tax s
 
 ## Try it locally
 
-Install [Node.js 24 LTS](https://nodejs.org/). No packages, account or API key are required for the core app.
+Install [Node.js 24 LTS](https://nodejs.org/). No account or API key is required for the core app.
 
 ```sh
 git clone https://github.com/mudit94/TaxHub.git
 cd TaxHub
-node server.mjs
+npm ci
+npm run dev
 ```
 
 Open [http://127.0.0.1:8766](http://127.0.0.1:8766). Stop the server with Ctrl+C.
@@ -34,22 +35,26 @@ With generation enabled, the chatbot sends the question and selected public TaxH
 ## Development and tests
 
 ```sh
-node --test
+npm run build
+npm run typecheck
+npm test
 git diff --check
 ```
 
-The tests use Node's built-in test runner, VM and mocked HTTP responses. They cover all four calculator models, payment estimates, calendar export, search relevance, storage validation, the chat API and the local preview. GitHub Actions runs syntax checks and tests on pushes, pull requests, weekly and on demand. No API credentials are necessary.
+The tests use Node's built-in test runner, VM and mocked HTTP responses. The preview checks the Next.js server and generated browser runtime. They cover all four calculator models, payment estimates, calendar export, search relevance, storage validation, the chat API and the local preview. GitHub Actions runs syntax checks and tests on pushes, pull requests, weekly and on demand. No API credentials are necessary.
 
 See [AGENTS.md](AGENTS.md) for contributor and Codex instructions, and [the review and test guide](docs/REVIEW.md) for manual checks and limitations.
 
 ## Architecture and deployment
 
-- `index.html`, `styles.css` and `app.js` provide a dependency-free single-page app with hash routes.
-- Feature modules share country, calculator, filing, glossary and deadline data.
+- Next.js App Router, React and TypeScript provide the application shell in `app/`, including navigation, theme selection and the persistent chat layout.
+- Existing JavaScript feature modules share country, calculator, filing, glossary and deadline data. `scripts/prepare-runtime.mjs` assembles them in dependency order for the browser during development and builds. Their hash links, storage keys and calculation logic stay compatible with existing sessions. Restart the development server after editing these scripts so the browser runtime is regenerated.
 - `chat-content.js` indexes public site content. `chat.js` handles conversation and source navigation.
-- `chat-api.mjs` requests structured generated responses with source indices. `server.mjs` and the Netlify function share that logic.
+- `app/api/chat/route.ts` exposes the server-side chat endpoint using the existing shared generator and request handler. The Netlify function retains its existing rate-limit configuration.
 
-For Netlify, connect this repository, select the main branch and publish the repository root with no build command. The serverless function is in `netlify/functions/chat.mjs`. Configure optional generation credentials in Netlify's environment settings. The local preview above is a runnable submission path independent of Netlify.
+For a production preview, run `npm run build` followed by `npm start`. The `node server.mjs` command also starts a local development preview for compatibility.
+
+For Netlify, connect this repository and select the main branch. `netlify.toml` specifies the Next.js build command and publish directory. Configure optional generation credentials in Netlify's environment settings.
 
 ## Tax information and scope
 

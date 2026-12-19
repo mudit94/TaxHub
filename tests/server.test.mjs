@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {createServer} from 'node:net';
 import {test} from 'node:test';
 
-test('local preview serves the app and assets without an API key', {timeout: 10000}, async t => {
+test('local preview serves the app and assets without an API key', {timeout: 90000}, async t => {
   const listener = createServer();
   listener.listen(0, '127.0.0.1');
   await once(listener, 'listening');
@@ -20,21 +20,27 @@ test('local preview serves the app and assets without an API key', {timeout: 100
       await once(child, 'exit');
     }
   });
-  await Promise.race([
-    once(child.stdout, 'data'),
-    once(child, 'exit').then(([code]) => { throw new Error('Preview exited: ' + code); })
-  ]);
   const base = 'http://127.0.0.1:' + port;
+  const deadline = Date.now() + 75000;
+  while (true) {
+    if (child.exitCode !== null) throw new Error('Preview exited: ' + child.exitCode);
+    try {
+      if ((await fetch(base + '/api/chat')).ok) break;
+    } catch { /* Wait for the Next.js preview to start. */ }
+    if (Date.now() > deadline) throw new Error('Preview did not start');
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
   const homepage = await fetch(base);
   assert.equal(homepage.status, 200);
   const html = await homepage.text();
   assert.match(html, /TaxHub/);
   assert.doesNotMatch(html, /taxhub-chat-api.*enabled/);
-  for (const [, asset] of html.matchAll(/(?:src|href)="([a-z0-9-]+\.(?:js|css))"/g)) {
-    const response = await fetch(base + '/' + asset);
-    assert.equal(response.status, 200, asset);
-    assert.ok((await response.text()).length > 0, asset);
-  }
+  assert.match(html, /id="main-navigation"/);
+  assert.match(html, /id="chat-panel"/);
+  const runtime = await fetch(base + '/taxhub-runtime.js');
+  assert.equal(runtime.status, 200);
+  assert.match(await runtime.text(), /function renderCalculator/);
+  assert.deepEqual(await (await fetch(base + '/api/chat')).json(), {enabled: false});
   assert.equal((await fetch(base + '/api/chat', {method: 'POST'})).status, 503);
   assert.equal((await fetch(base + '/.git/config')).status, 404);
 });

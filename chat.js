@@ -27,7 +27,7 @@
   }
   if (generationEnabled) {
     showGenerationNotice();
-  } else if (location.protocol === 'https:' && typeof fetch === 'function') {
+  } else if (typeof fetch === 'function') {
     fetch('/api/chat', {signal: AbortSignal.timeout(4000)})
       .then(response => response.ok ? response.json() : null)
       .then(status => {
