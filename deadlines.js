@@ -60,6 +60,23 @@ const deadlineModels = {
   }
 };
 
+for (const {code} of countries) {
+  if (deadlineModels[code]) continue;
+  const schedule = worldwidePlanningSchedules[code];
+  const source = planningSource(code);
+  const entries = (schedule?.[3] || []).map(([date,title,audience,detail,url], index) => ({
+    id: `official-${index}-${/return|declaration|filing|reconciliation/i.test(title) ? 'return' : 'event'}`,
+    date, title, audience, detail, source: url || source.guidance
+  }));
+  deadlineModels[code] = {scope: source.scope + (entries.length
+    ? ' Check current notices, holidays and extensions before relying on these dates.'
+    : ' TaxHub has no verified fixed date for this jurisdiction. Add dates confirmed with the competent authority.'), entries};
+}
+
+function deadlineSourceUrl(source) {
+  return deadlineSources[source] || source;
+}
+
 function deadlineCalendarText(code, entries) {
   const escapeText = value => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
   const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -86,7 +103,7 @@ function deadlineCalendarText(code, entries) {
       `DTSTART;VALUE=DATE:${date.replaceAll('-', '')}`,
       `SUMMARY:${escapeText(`${code} – ${title}`)}`,
       `DESCRIPTION:${escapeText(detail)}`,
-      `URL:${deadlineSources[source]}`,
+      `URL:${deadlineSourceUrl(source)}`,
       'END:VEVENT'
     ]),
     'END:VCALENDAR', ''
@@ -96,19 +113,17 @@ function deadlineCalendarText(code, entries) {
 const deadlineDownloadHelp = 'Choose a country and employment type. Select the deadlines that apply and click “Download selected dates”, or click “Download all dates shown”. Import the downloaded .ics file into your calendar.';
 
 function renderDeadlines(code) {
-  if (!Object.hasOwn(deadlineModels,code)) {
-    return renderPendingPlanningTool(code, 'deadlines', 'Tax deadline calendar',
-      'Verified filing and payment dates are pending for this country. Check the local tax authority for the dates that apply to you.', 'deadline-country');
-  }
   const {scope,entries} = deadlineModels[code];
   const country = byCode.get(code).name;
   const dateFormat = new Intl.DateTimeFormat('en-GB', {day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const sorted = [...entries].sort((a,b) => a.date.localeCompare(b.date));
-  main.innerHTML = heading(`Tax deadline calendar for ${country}`, `Individual income tax dates for ${taxModels[code].year}.`) +
+  main.innerHTML = heading(`Tax deadline calendar for ${country}`, `Individual income tax dates for ${planningYear(code)}.`) +
     `<section class="panel deadline-controls" aria-label="Filter deadlines">
       <label>Country<select id="deadline-country">${planningCountryOptions(code)}</select></label>
       <label>Employment type<select id="deadline-employment"><option value="both">All individuals</option><option value="employee">Employee</option><option value="self">Self-employed</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
       <p class="description">${scope}</p>
+      <div class="actions">${ext(planningSource(code).office,planningSource(code).guidance)}</div>
+      <form id="personal-deadline-form" class="actions"><label>Confirmed date<input required type="date" name="date"></label><label>Event<select name="event"><option>Filing deadline</option><option>Payment deadline</option><option>Advance tax instalment</option><option>Other tax obligation</option></select></label><button class="secondary" type="submit">Add confirmed date</button></form>
     </section>
     ${code === 'GB' ? `<section class="panel directory" id="uk-contract-deadlines" hidden>
       <h2>Contractor deadlines</h2><p id="uk-contract-deadline-note"></p>
@@ -127,6 +142,16 @@ function renderDeadlines(code) {
   const status = main.querySelector('#deadline-download-status');
   const selectedButton = main.querySelector('#download-selected-deadlines');
   const getVisible = () => sorted.filter(event => employment.value === 'both' || event.audience === 'both' || event.audience === employment.value);
+  const allButton = main.querySelector('#download-all-deadlines');
+  main.querySelector('#personal-deadline-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const {date, event: kind} = event.currentTarget.elements;
+    if (!date.value || !/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return;
+    const id = `personal-${date.value}-${kind.selectedIndex}`;
+    if (!sorted.some(entry => entry.id === id)) sorted.push({id,date:date.value,title:kind.value,audience:'both',detail:'Date entered by you. Confirm it with the tax authority.',source:planningSource(code).guidance});
+    sorted.sort((a,b) => a.date.localeCompare(b.date));
+    showDates();
+  });
   function showDates() {
     if (code === 'GB') {
       const contract = Object.hasOwn(ukContractProfiles, employment.value);
@@ -137,9 +162,11 @@ function renderDeadlines(code) {
     }
     list.innerHTML = getVisible().map(({id,date,title,detail,source}) => `<article class="card deadline-event">
       <time class="deadline-date savings-audience" datetime="${date}">${dateFormat.format(new Date(date))}</time>
-      <div><h3>${title}</h3><p>${detail}</p><div class="source-row">${ext('Official guidance',deadlineSources[source])}</div></div>
+      <div><h3>${title}</h3><p>${detail}</p><div class="source-row">${ext('Official guidance',deadlineSourceUrl(source))}</div></div>
       <label class="deadline-checkbox"><input type="checkbox" value="${id}" aria-label="Select ${title}"><span>Select</span></label>
     </article>`).join('');
+    if (!getVisible().length) list.innerHTML = '<p class="description">No published dates are listed for this selection. Add a date confirmed with the authority if applicable.</p>';
+    allButton.disabled = !getVisible().length;
     selectedButton.disabled = true;
     status.textContent = 'Import the .ics file into your calendar. Select only the dates that apply to you.';
   }

@@ -159,7 +159,7 @@
     }
     if (/\b(download|export|import|add)\b/.test(q) && /\b(deadlines?|calendar|ics)\b/.test(q)) {
       const path = country ? 'deadlines/' + code : 'deadlines';
-      if (country && !deadlineModels[code]) return message('Verified calendar dates are pending for '+country.name+'. Check the local guidance on its calendar page.', [['Tax deadline calendar',path]]);
+      if (country && !deadlineModels[code]?.entries.length) return message('Add dates confirmed with the local authority on the calendar page, then download them.', [['Tax deadline calendar',path]]);
       return message(deadlineDownloadHelp, [['Tax deadline calendar', path]]);
     }
     const filing = filingModels[code];
@@ -195,7 +195,7 @@
         returns = returns.filter(entry => entry.audience === (selfEmployed ? 'self' : 'employee'));
       }
       if (returns.length) {
-        const taxYear = taxModels[code].year;
+        const taxYear = planningYear(code);
         const passages = returns.map(({title, date, detail}) => ({
           title,
           text: taxYear + ' tax year. ' + taxYearDateFormatter.format(new Date(date)) + '. ' + detail + ' ' + scope,

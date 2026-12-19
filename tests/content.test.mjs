@@ -13,7 +13,7 @@ const context = vm.createContext({
   document: {querySelector: () => ({querySelector: () => ({textContent: 'TaxHub guidance'})})}
 });
 const run = code => vm.runInContext(code, context);
-for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning',
+for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
   'filing', 'deadlines', 'scenarios', 'moving', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
@@ -168,22 +168,25 @@ test('saved scenarios reject corrupt and non-finite records', () => {
 });
 
 
-test('country pickers list the full TaxHub catalogue and unsupported planning tools keep the selected country', () => {
+test('country pickers list the full TaxHub catalogue and planning models cover every country', () => {
   const codes = evaluate('countries.map(country => country.code)');
   for (const markup of [run('planningCountryOptions("DE")'), run('calculatorCountryPicker("DE")')]) {
     assert.deepEqual([...markup.matchAll(/<option value="([A-Z]{2})"/g)].map(match => match[1]), codes);
     assert.match(markup, /<option value="DE"\s+selected/);
   }
-  run(`const main = {innerHTML:'',querySelector: () => ({addEventListener() {}})};
-    const heading = (title, subtitle) => title + ' ' + subtitle;
-    const ext = (label,url) => '<a href="'+url+'">'+label+'</a>';`);
-  for (const [renderer, title] of [['renderFiling', 'Filing checklist'], ['renderDeadlines', 'Tax deadline calendar']]) {
-    const markup = run(`${renderer}("DE"); main.innerHTML`);
-    assert.match(markup, new RegExp(title + ' for Germany'));
-    assert.match(markup, /pending/);
-    assert.deepEqual([...markup.matchAll(/<option value="([A-Z]{2})"/g)].map(match => match[1]), codes);
-    assert.match(markup, /<option value="DE" selected/);
-    assert.match(markup, /#country\/DE/);
-    assert.doesNotMatch(markup, /download-all-deadlines/);
+  assert.deepEqual(evaluate('Object.keys(filingModels).sort()'), [...codes].sort());
+  assert.deepEqual(evaluate('Object.keys(deadlineModels).sort()'), [...codes].sort());
+  assert.ok(run('countries.every(({code}) => planningSource(code).portal.startsWith("https://"))'));
+  assert.ok(run('countries.every(({code}) => deadlineModels[code].entries.every(event => /^\\d{4}-\\d{2}-\\d{2}$/.test(event.date) && deadlineSourceUrl(event.source).startsWith("https://")))'));
+});
+
+
+test('all zero-rate salary presets display savings as not applicable', () => {
+  const codes = evaluate('countries.filter(country => { const bands = localTaxPreset(country).bands; return bands.length && bands.every(([,rate,fixed]) => rate === 0 && !fixed); }).map(country => country.code).sort()');
+  assert.deepEqual(codes, ['AG','BH','BN','BS','KN','KW','MC','OM','QA','SA','VU']);
+  for (const code of codes) {
+    assert.match(run(`localSavingsComparison(0, 0, localTaxPreset(byCode.get('${code}')).bands, new Intl.NumberFormat('en'))`), /Not applicable/);
   }
+  assert.match(run('savingsComparison(taxModels.AE, {gross:250000,selfEmployed:false}, 0, new Intl.NumberFormat("en"))'), /Not applicable/);
+  assert.ok(run('localTaxPreset(byCode.get("NR")).bands.some(([,rate]) => rate > 0)'));
 });

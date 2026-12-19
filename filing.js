@@ -91,6 +91,30 @@ const filingModels = {
   }
 };
 
+// For countries without a dedicated authored checklist, use the official country
+// resource and any verified filing notes. The steps are preparation questions,
+// rather than assertions that every individual has a tax return obligation.
+for (const {code,name} of countries) {
+  if (Object.hasOwn(filingModels,code)) continue;
+  const {office,portal,guidance,scope} = planningSource(code);
+  filingModels[code] = {
+    office, portal, note: scope,
+    employee: [
+      ['requirement','Check your personal filing requirement',scope + ' Check whether payroll withholding settles your liability or you must submit a return in ' + name + '.', 'Official guidance', guidance],
+      ['records','Gather employment income and tax records','Collect pay statements, annual employer certificates where issued, and evidence of amounts withheld. Check which other income must be declared.', office, portal]
+    ],
+    self: [
+      ['requirement','Check registration and business reporting rules',scope + ' Confirm whether you need to register as a sole trader, submit accounts, make advance payments or use a separate business regime.', 'Official guidance', guidance],
+      ['records','Organise business records','Gather invoices, receipts, income and expense records, withholding certificates and evidence of advance payments. Confirm which records and schedules the local authority requires.', office, portal]
+    ],
+    shared: [
+      ['tax-period','Confirm your tax year and deadlines','Check residence, the relevant reporting period, applicable filing and payment dates, and any extension or exemption with the competent authority.', 'Official guidance', guidance],
+      ['credits','Reconcile income and tax already paid','Review deductions, credits, other income and tax paid against your records and the applicable rules before preparing a return.', office, portal],
+      ['submit','Complete any required filing and payment','Use the official instructions to choose the applicable form and submit it if required. Verify the calculation or assessment, check the payment deadline, and retain the acknowledgement.', office, portal]
+    ]
+  };
+}
+
 let filingEmployment = 'employee';
 const filingProgress = new Map();
 
@@ -108,13 +132,9 @@ function getFilingProgress(key, steps) {
 }
 
 function renderFiling(code) {
-  if (!Object.hasOwn(filingModels,code)) {
-    return renderPendingPlanningTool(code, 'filing', 'Filing checklist',
-      'A country-specific filing checklist is pending. Use the resources below to verify your local filing requirements.', 'filing-country');
-  }
   const {office, portal, note, shared, ...profiles} = filingModels[code];
   const country = byCode.get(code);
-  const year = taxModels[code].year;
+  const year = planningYear(code);
   if (!Object.hasOwn(profiles,filingEmployment)) filingEmployment = 'employee';
 
   main.innerHTML = heading(`Filing checklist for ${country.name}`, 'Work through the steps that apply to you and open the official guidance when you need it.', `<a class="secondary" href="#calculator/${code}">Estimate your tax</a>`) +
@@ -124,8 +144,8 @@ function renderFiling(code) {
       <div class="filing-year"><strong>Tax year</strong><span>${year}</span></div>
     </section>
     <section class="panel filing-portal" aria-labelledby="filing-portal-title">
-      <div><h2 id="filing-portal-title">Official filing service</h2><p>${note}</p></div>
-      <div class="actions">${ext(office,portal)}${code === 'GB' ? ir35Link() : ''}</div>
+      <div><h2 id="filing-portal-title">Official tax guidance and filing</h2><p>${note}</p></div>
+      <div class="actions">${ext(office,portal)}${worldwidePlanningSchedules[code] ? ext('Filing instructions',worldwidePlanningSchedules[code][1]) : ''}<a class="text-link" href="#deadlines/${code}">Tax deadline calendar</a>${code === 'GB' ? ir35Link() : ''}</div>
     </section>
     <section class="filing-list" id="filing-list" aria-labelledby="filing-tasks-title"></section>`;
 

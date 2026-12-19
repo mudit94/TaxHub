@@ -45,6 +45,7 @@ function buildChatIndex(normalize) {
     }
   }
   for (const [code, {scope, entries}] of Object.entries(deadlineModels)) {
+    if (!entries.length) add("Calendar guidance", scope, "deadlines/" + code, code, "deadline calendar due date");
     for (const {title, date, detail} of entries) {
       add(title, date + '. ' + detail + ' ' + scope, 'deadlines/' + code, code, 'deadline calendar due date');
     }

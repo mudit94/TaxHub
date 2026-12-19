@@ -261,6 +261,12 @@ function calculatorLink(code) {
 }
 
 function savingsComparison(model, inputs, total, amount) {
+  if (model === taxModels.AE && (!inputs.selfEmployed || inputs.gross <= 1000000)) {
+    const reason = inputs.selfEmployed
+      ? 'The modeled business turnover does not exceed the UAE natural-person corporate tax registration threshold.'
+      : 'Ordinary UAE employment income is outside personal income tax.';
+    return `<section class="calc-savings"><h3>Potential annual tax savings</h3><div class="calc-total">Not applicable</div><p>${reason} There is no modeled tax liability to reduce.</p></section>`;
+  }
   const liability = options => {
     const {incomeTax, contribution} = model.calculate(options);
     return incomeTax + contribution;
@@ -502,6 +508,11 @@ function calculateLocalTax(gross, expenses, deductions, credits, bands) {
   return {taxable,incomeTax,contribution:0};
 }
 
+function localSavingsComparison(baseline, incomeTax, bands, amount) {
+  const noModeledTax = bands.every(([,rate,fixed]) => rate === 0 && !fixed);
+  return `<section class="calc-savings"><h3>Potential annual tax savings</h3><div class="calc-total">${noModeledTax ? 'Not applicable' : amount.format(Math.max(0,baseline-incomeTax))}</div><p>${noModeledTax ? 'The displayed income tax schedule has no positive tax rate or fixed tax amount to reduce. Other taxes and contributions may apply.' : 'Compared with the same gross income and tax schedule before the entered expenses, allowances and credits.'}</p></section>`;
+}
+
 function renderLocalRateCalculator(code) {
   const country = byCode.get(code);
   const preset = localTaxPreset(country);
@@ -513,7 +524,7 @@ function renderLocalRateCalculator(code) {
     : 'A reliable annual local-currency schedule is not available for this country yet. Enter the applicable tax year and official bands.';
   main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`, `<div class="actions">${savingsLink(code)}${filingChecklistLink(code)}</div>`) +
     `<div class="calc-layout"><section class="panel"><h2>Income details</h2>
-      <p class="description">${referenceDescription}${preset.reviewed ? ` Reference review date: ${preset.reviewed}.` : ''}</p>
+      <p class="description" id="local-schedule-note">${referenceDescription}${preset.reviewed ? ` Reference review date: ${preset.reviewed}.` : ''}</p>
       <form id="local-tax-form" class="calc-fields">
         ${calculatorCountryPicker(code)}
         <label>Currency<select name="currency" required>${currencyCodes.map(currency => `<option value="${currency}"${currency === country.currency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
@@ -569,6 +580,14 @@ function renderLocalRateCalculator(code) {
     fields.bands.setCustomValidity('');
     fields.expenses.setCustomValidity('');
     const name = event.target.name;
+    if (name === 'employment' && preset.salaryOnly) {
+      const selfEmployed = fields.employment.value === 'self';
+      if (selfEmployed && fields.bands.value === presetBands) fields.bands.value = '';
+      if (!selfEmployed && !fields.bands.value.trim()) fields.bands.value = presetBands;
+      main.querySelector('#local-schedule-note').textContent = selfEmployed
+        ? 'The published salary schedule is not a business tax schedule. Enter applicable official business-income bands before calculating.'
+        : referenceDescription;
+    }
     if (Object.values(reliefFields).includes(name)) manualReliefs.add(name);
     if (['employment','taxYear','currency'].includes(name)) manualReliefs.clear();
     if (fields.reviewedRates && ['bands','taxYear','currency','employment'].includes(event.target.name)) fields.reviewedRates.checked = false;
@@ -583,7 +602,7 @@ function renderLocalRateCalculator(code) {
     field.addEventListener('change',() => {
       if (fields.currency.value !== preset.currency || fields.taxYear.value !== preset.year) {
         if (fields.bands.value === presetBands) fields.bands.value = '';
-      } else if (!fields.bands.value) fields.bands.value = presetBands;
+      } else if (!fields.bands.value && !(preset.salaryOnly && fields.employment.value === 'self')) fields.bands.value = presetBands;
       refreshReliefValues(); refreshLocalBand();
     });
   }
@@ -605,6 +624,6 @@ function renderLocalRateCalculator(code) {
     const afterTax = gross-expenses-incomeTax;
     results.innerHTML = `<h2>Your estimate</h2><p>Estimated annual income tax using the displayed rates</p><div class="calc-total">${amount.format(incomeTax)}</div>
       <dl><div><dt>Gross annual income</dt><dd>${amount.format(gross)}</dd></div><div><dt>Work or standard deduction used</dt><dd>${amount.format(Math.min(gross,eligibleExpenses))}</dd></div><div><dt>Other allowances and deductions</dt><dd>${amount.format(deductions)}</dd></div><div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div><div><dt>Marginal income tax band</dt><dd>${taxBandLabel(incomeTaxBand(taxable,bands),amount)}</dd></div><div><dt>Tax credits or rebates entered</dt><dd>${amount.format(credits)}</dd></div><div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div><div class="calc-net"><dt>After income tax and entered expenses</dt><dd>${amount.format(afterTax)}</dd></div><div><dt>Monthly equivalent</dt><dd>${amount.format(afterTax/12)}</dd></div></dl>
-      ${paymentComparison({payments:{}},fields.employment.value==='self',fields.taxPaid.value,incomeTax,0,amount)}<section class="calc-savings"><h3>Potential annual savings</h3><div class="calc-total">${amount.format(Math.max(0,baseline-incomeTax))}</div><p>Compared with the same gross income and tax schedule before the entered expenses, allowances and credits.</p></section>`;
+      ${paymentComparison({payments:{}},fields.employment.value==='self',fields.taxPaid.value,incomeTax,0,amount)}${localSavingsComparison(baseline,incomeTax,bands,amount)}`;
   });
 }
