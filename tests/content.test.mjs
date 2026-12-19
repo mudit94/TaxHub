@@ -48,6 +48,26 @@ test('tax-year labels and payment estimates retain their scope', () => {
   assert.match(run(`paymentComparison(taxModels.GB, true, '120', 100, 50, ${format})`), /Estimated balance due/);
 });
 
+test('additional resident models calculate known thresholds', () => {
+  const cases = [ ['NZ',15600,1638], ['SG',21000,0], ['IE',44000,4800],
+    ['EE',18400,2200], ['DE',12348,0], ['CA',16452,0], ['AE',100000,0],
+    ['ZA',99000,0], ['PL',120000,10800], ['BG',20000,2000] ];
+  for (const [code,gross,expected] of cases) {
+    const result = evaluate(`taxModels.${code}.calculate({gross:${gross},expenses:0,selfEmployed:false})`);
+    assert.ok(Math.abs(result.incomeTax-expected)<.01,code);
+  }
+  assert.equal(run('taxModels.AE.calculate({gross:1500000,expenses:500000,selfEmployed:true}).incomeTax'),56250);
+});
+
+test('local-rate calculator handles progressive and flat schedules and rejects incomplete schedules', () => {
+  assert.equal(run('calculateLocalTax(50000,5000,5000,1000,parseLocalTaxBands("10000 0\\n30000 10\\n* 20")).incomeTax'),3000);
+  assert.equal(run('calculateLocalTax(10000,0,0,0,parseLocalTaxBands("* 15")).incomeTax'),1500);
+  for (const bands of ['', '10000 10', '10000 10\n5000 20\n* 30', '* 101']) {
+    assert.throws(() => run(`parseLocalTaxBands(${JSON.stringify(bands)})`));
+  }
+  assert.equal(run('calculatorCountryPicker("BR").match(/<option /g).length'),run('countries.length'));
+});
+
 test('deadline export contains selected events, source links and folded UTF-8 lines', () => {
   const calendar = run('deadlineCalendarText("GB", deadlineModels.GB.entries.slice(0, 2))');
   assert.equal(calendar.match(/BEGIN:VEVENT/g).length, 2);

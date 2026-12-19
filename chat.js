@@ -242,6 +242,9 @@
     }
     if (topic) {
       const [,path,label,description,models] = topic;
+      if (path === 'calculator' && country && !Object.hasOwn(taxModels,code)) {
+        return message('The calculator for '+country.name+' uses local rates and allowances you enter. Check the applicable rules for your tax year before calculating.', [[country.name+' tax calculator','calculator/'+code]]);
+      }
       if (models && !Object.hasOwn(models,code)) {
         pending = q;
         return message((country ? label+' isn’t available for '+country.name+'. ' : '')+'Which country should I use?', country ? [source] : [],

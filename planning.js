@@ -10,10 +10,11 @@ function planningTools(selected) {
 }
 
 function renderPlanning(code) {
-  const selected = Object.hasOwn(taxModels, code) ? code : 'GB';
-  const tools = planningTools(selected);
+  const selected = byCode.has(code) ? code : 'GB';
+  const tools = planningTools(selected).filter(([, ,route]) =>
+    !route.startsWith('filing/') && !route.startsWith('deadlines/') || Object.hasOwn(filingModels,selected));
   main.innerHTML = heading('Tax planning tools', 'Prepare to file, compare estimates and organize the information you need to make a decision.') +
-    `<label class="advisor-select">Tax country<select id="planning-country">${Object.keys(taxModels).sort((a,b) => byCode.get(a).name.localeCompare(byCode.get(b).name)).map(key => `<option value="${key}"${key === selected ? ' selected' : ''}>${byCode.get(key).name}</option>`).join('')}</select></label>
+    `<label class="advisor-select">Tax country<select id="planning-country">${countries.map(({code:key,name}) => `<option value="${key}"${key === selected ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
     ${selected === 'GB' ? `<p class="back">${ir35Link()}</p>` : ''}
     <div class="grid">${tools.map(([title,description,route,action,symbol]) => `<article class="card planning-card">
       <div class="card-head"><span class="advisor-icon">${icon(symbol)}</span><h3>${title}</h3></div>

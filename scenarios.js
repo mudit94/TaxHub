@@ -85,6 +85,7 @@ function describeTaxScenario(item) {
   if (item.code === 'IN') values.push(regime === 'old' ? 'Old tax regime' : 'New tax regime');
   if (Number.isFinite(pension) && pension > 0) values.push(format.format(pension) + ' workplace retirement contribution');
   if (Number.isFinite(expenses) && expenses > 0) values.push(format.format(expenses) + ' expenses');
+  if (item.inputs.extraDeductions > 0) values.push(format.format(item.inputs.extraDeductions) + ' entered deductions');
   if (Number.isFinite(itemized) && itemized > 0) values.push(format.format(itemized) + ' entered itemized deductions');
   if (regime === 'old' && Number.isFinite(indiaDeductions) && indiaDeductions > 0) values.push(format.format(indiaDeductions) + ' entered old-regime deductions');
   if (standardWorkDeduction) values.push('Standard work-expense deduction selected');
