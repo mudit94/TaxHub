@@ -34,11 +34,13 @@ const taxModels = {
         ? [[exemption,0],[500000,.05],[1000000,.20],[Infinity,.30]]
         : [[400000,0],[800000,.05],[1200000,.10],[1600000,.15],[2000000,.20],[2400000,.25],[Infinity,.30]];
       let tax = bandTax(taxable, bands);
+      const beforeRebate = tax;
       if (oldRegime && taxable <= 500000) tax = Math.max(0, tax - 12500);
       if (!oldRegime) {
         tax = taxable <= 1200000 ? Math.max(0, tax - 60000) : Math.min(tax, taxable - 1200000);
       }
 
+      const rebate = beforeRebate-tax;
       const surchargeTiers = [[5000000,.10],[10000000,.15],[20000000,.25]];
       if (oldRegime) surchargeTiers.push([50000000,.37]);
       const tier = surchargeTiers.findLastIndex(([threshold]) => taxable > threshold);
@@ -48,7 +50,7 @@ const taxModels = {
         const taxAtThreshold = bandTax(threshold, bands) * (1 + previousRate);
         tax = Math.min(tax * (1 + rate), taxAtThreshold + taxable - threshold);
       }
-      return {taxable, incomeTax: Math.round(tax * 1.04 / 10) * 10, contribution: 0};
+      return {taxable, incomeTax: Math.round(tax * 1.04 / 10) * 10, contribution: 0, band:incomeTaxBand(taxable,bands), reliefs:{standard:standardDeduction,credits:rebate}};
     }
   },
 
@@ -79,7 +81,7 @@ const taxModels = {
         ? [[3967,.19],[16956,.20],[31092,.21],[62430,.42],[125140,.45],[Infinity,.48]]
         : [[37700,.20],[125140,.40],[Infinity,.45]];
       const contribution = bandTax(profit, [[12570,0],[50270,selfEmployed ? .06 : .08],[Infinity,.02]]);
-      return {taxable, incomeTax: bandTax(taxable, bands), contribution};
+      return {taxable, incomeTax: bandTax(taxable, bands), contribution, band:incomeTaxBand(taxable,bands), reliefs:{allowance,standard:selfEmployed && tradingAllowance ? 1000 : 0}};
     }
   },
   US: {
@@ -117,7 +119,7 @@ const taxModels = {
       const additionalMedicare = Math.max(0, payrollIncome - (joint ? 250000 : 200000)) * .009;
       const deduction = Math.max(itemized, joint ? 32200 : 16100);
       const taxable = Math.max(0, income - deduction - pension - (selfEmployed ? baseContribution / 2 : 0));
-      return {taxable, incomeTax: bandTax(taxable, bands), contribution: baseContribution + additionalMedicare};
+      return {taxable, incomeTax: bandTax(taxable, bands), contribution: baseContribution + additionalMedicare, band:incomeTaxBand(taxable,bands),reliefs:{standard:deduction,allowance:selfEmployed ? baseContribution/2 : 0}};
     }
   },
   AU: {
@@ -140,7 +142,7 @@ const taxModels = {
       const taxable = gross - workDeduction;
       const bands = [[18200,0],[45000,.15],[135000,.30],[190000,.37],[Infinity,.45]];
       const offset = Math.max(0, 700 - Math.min(Math.max(0,taxable - 37500),7500) * .05 - Math.max(0,taxable - 45000) * .015);
-      return {taxable, incomeTax: Math.max(0, bandTax(taxable, bands) - offset), contribution: 0};
+      return {taxable, incomeTax: Math.max(0, bandTax(taxable, bands) - offset), contribution: 0, band:incomeTaxBand(taxable,bands), reliefs:{standard:standardWorkDeduction ? 1000 : 0,credits:offset}};
     }
   }
 };
@@ -153,6 +155,21 @@ function bandTax(income, bands) {
     previous = upper;
   }
   return tax;
+}
+
+function incomeTaxBand(income,bands) {
+  const index = bands.findIndex(([upper]) => income <= upper);
+  if (index < 0) return null;
+  const [upper,rate] = bands[index];
+  return {lower:index === 0 ? 0 : bands[index-1][0],upper,rate};
+}
+
+function taxBandLabel(band,amount) {
+  if (!band) return 'Enter income to see your band';
+  const rate = new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:3}).format(band.rate);
+  if (band.lower === undefined) return rate + ' marginal rate';
+  const range = band.upper === Infinity ? `Above ${amount.format(band.lower)}` : `${amount.format(band.lower)} – ${amount.format(band.upper)}`;
+  return `${rate} · ${range}`;
 }
 
 // Additional models estimate ordinary resident income tax, with local exclusions stated in the UI.
@@ -169,36 +186,42 @@ function ordinaryIncome(inputs, allowance = 0) {
   return Math.max(0, inputs.gross - inputs.expenses - (inputs.extraDeductions || 0) - allowance);
 }
 
+function residentBandEstimate(taxable,bands,credits = 0,reliefs = {}) {
+  return {taxable,incomeTax:Math.max(0,bandTax(taxable,bands)-credits),contribution:0,band:incomeTaxBand(taxable,bands),reliefs:{...reliefs,credits}};
+}
+
 Object.assign(taxModels, {
   NZ: residentIncomeModel('NZD','Pacific/Auckland',
     'Resident individual income tax for wages or ordinary sole-trader profit. ACC levies, KiwiSaver, student loans and tax credits are excluded. Enter other eligible deductions yourself.',
     [['Inland Revenue individual rates','https://www.ird.govt.nz/income-tax/income-tax-for-individuals/tax-codes-and-tax-rates-for-individuals/tax-rates-for-individuals']],
-    inputs => { const taxable = ordinaryIncome(inputs); return {taxable,incomeTax:bandTax(taxable,[[15600,.105],[53500,.175],[78100,.30],[180000,.33],[Infinity,.39]]),contribution:0}; },
+    inputs => residentBandEstimate(ordinaryIncome(inputs),[[15600,.105],[53500,.175],[78100,.30],[180000,.33],[Infinity,.39]]),
     {yearStart:'2026-04-01',yearEnd:'2027-03-31'}),
   SG: residentIncomeModel('SGD','Asia/Singapore',
     'Tax resident individual, income earned in 2026 (assessment year 2027). Includes ordinary earned-income relief for an individual under 55. Enter other eligible reliefs after limits, including CPF relief if applicable. CPF cash deductions, special disability relief and rebates are excluded.',
     [['IRAS resident rates','https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-residency-and-tax-rates/individual-income-tax-rates'],['Earned income relief','https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/earned-income-relief']],
-    inputs => { const taxable = ordinaryIncome(inputs,1000); return {taxable,incomeTax:bandTax(taxable,[[20000,0],[30000,.02],[40000,.035],[80000,.07],[120000,.115],[160000,.15],[200000,.18],[240000,.19],[280000,.195],[320000,.20],[500000,.22],[1000000,.23],[Infinity,.24]]),contribution:0}; }),
+    inputs => residentBandEstimate(ordinaryIncome(inputs,1000),[[20000,0],[30000,.02],[40000,.035],[80000,.07],[120000,.115],[160000,.15],[200000,.18],[240000,.19],[280000,.195],[320000,.20],[500000,.22],[1000000,.23],[Infinity,.24]],0,{allowance:1000})),
   IE: residentIncomeModel('EUR','Europe/Dublin',
     'Single resident without qualifying children. Includes the personal credit and employee or earned-income credit. Universal Social Charge, PRSI, other credits and special exemptions are excluded.',
     [['Revenue tax bands and credits','https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/tax-relief-charts/index.aspx?year=2026'],['Revenue earned income credit','https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/income-and-employment/earned-income-credit/index.aspx']],
-    inputs => { const taxable = ordinaryIncome(inputs); return {taxable,incomeTax:Math.max(0,bandTax(taxable,[[44000,.20],[Infinity,.40]])-2000-Math.min(2000,taxable*.20)),contribution:0}; }),
+    inputs => { const taxable = ordinaryIncome(inputs); return residentBandEstimate(taxable,[[44000,.20],[Infinity,.40]],2000+Math.min(2000,taxable*.20)); }),
   EE: residentIncomeModel('EUR','Europe/Tallinn',
     'Ordinary income tax for a resident below pension age. Includes the basic exemption. Social tax, pension and unemployment contributions are excluded. Enter eligible deduction amounts yourself.',
     [['Estonian Tax and Customs Board rates','https://www.emta.ee/en/private-client/taxes-and-payment/declaration-income/tax-rates']],
-    inputs => { const taxable = ordinaryIncome(inputs,8400); return {taxable,incomeTax:taxable*.22,contribution:0}; }),
+    inputs => residentBandEstimate(ordinaryIncome(inputs,8400),[[Infinity,.22]],0,{allowance:8400})),
   DE: residentIncomeModel('EUR','Europe/Berlin',
-    'Single resident, statutory income tax tariff. Enter the total allowable deductions needed to determine taxable income from gross earnings. Social insurance, solidarity surcharge, church tax and special income are excluded.',
-    [['Income Tax Act §32a','https://www.gesetze-im-internet.de/estg/__32a.html']],
+    'Single resident, statutory income tax tariff. Includes the ordinary employee lump sum and special-expense lump sum. Enter additional eligible deductions after those amounts. Social insurance, solidarity surcharge, church tax and special income are excluded.',
+    [['Income Tax Act §32a','https://www.gesetze-im-internet.de/estg/__32a.html'],['Employee expense lump sum','https://www.gesetze-im-internet.de/estg/__9a.html'],['Special expense lump sum','https://www.gesetze-im-internet.de/estg/__10c.html']],
     inputs => {
-      const taxable = Math.floor(ordinaryIncome(inputs));
+      const standard = inputs.selfEmployed ? 0 : 1230;
+      const taxable = Math.floor(ordinaryIncome(inputs,standard+36));
       const y = (taxable-12348)/10000, z = (taxable-17799)/10000;
       let tax = 0;
       if (taxable > 277825) tax = .45*taxable-19470.38;
       else if (taxable > 69878) tax = .42*taxable-11135.63;
       else if (taxable > 17799) tax = (173.10*z+2397)*z+1034.87;
       else if (taxable > 12348) tax = (914.51*y+1400)*y;
-      return {taxable,incomeTax:Math.floor(tax),contribution:0};
+      const rate = taxable > 277825 ? .45 : taxable > 69878 ? .42 : taxable > 17799 ? (346.20*z+2397)/10000 : taxable > 12348 ? (1829.02*y+1400)/10000 : 0;
+      return {taxable,incomeTax:Math.floor(tax),contribution:0,band:{rate},reliefs:{standard,allowance:36}};
     }),
   CA: residentIncomeModel('CAD','America/Toronto',
     'Federal income tax before provincial or territorial tax. Includes the federal basic personal amount and Canada employment credit for employees. Enter eligible deductions yourself. CPP, EI, provincial taxes, Quebec federal abatement and other credits are excluded.',
@@ -207,25 +230,25 @@ Object.assign(taxModels, {
       const taxable = ordinaryIncome(inputs);
       const personal = 16452 - 1623*Math.min(1,Math.max(0,(taxable-181440)/(258482-181440)));
       const credit = .14*(personal+(inputs.selfEmployed ? 0 : Math.min(1501,inputs.gross)));
-      return {taxable,incomeTax:Math.max(0,bandTax(taxable,[[58523,.14],[117045,.205],[181440,.26],[258482,.29],[Infinity,.33]])-credit),contribution:0};
+      return residentBandEstimate(taxable,[[58523,.14],[117045,.205],[181440,.26],[258482,.29],[Infinity,.33]],credit);
     }),
   AE: residentIncomeModel('AED','Asia/Dubai',
     'Employee wages are outside UAE personal income tax. Sole traders may owe corporate tax when business turnover exceeds AED 1 million. The estimate applies the ordinary corporate rate to eligible business profit and excludes small-business relief, special deductions and pension contributions.',
     [['FTA taxation of natural persons','https://www.tax.gov.ae/en/taxes/corporate.tax/corporate.tax.topics/basis.of.taxation.natural.person.aspx'],['FTA corporate tax rates','https://tax.gov.ae/en/faq.aspx?keyword=What+are+the+UAE+CT+rates']],
-    inputs => { const taxable = inputs.selfEmployed && inputs.gross > 1000000 ? ordinaryIncome(inputs) : 0; return {taxable,incomeTax:Math.max(0,taxable-375000)*.09,contribution:0}; }),
+    inputs => { const taxable = inputs.selfEmployed && inputs.gross > 1000000 ? ordinaryIncome(inputs) : 0; return residentBandEstimate(taxable,[[375000,0],[Infinity,.09]]); }),
   ZA: residentIncomeModel('ZAR','Africa/Johannesburg',
     'Resident individual below age 65 with ordinary income. Includes the primary rebate. Medical credits, UIF, other payroll deductions and special rebates are excluded.',
     [['SARS 2027 individual tax rates and rebates','https://www.sars.gov.za/tax-rates/income-tax/rates-of-tax-for-individuals/']],
-    inputs => { const taxable = ordinaryIncome(inputs); return {taxable,incomeTax:Math.max(0,bandTax(taxable,[[245100,.18],[383100,.26],[530200,.31],[695800,.36],[887000,.39],[1878600,.41],[Infinity,.45]])-17820),contribution:0}; },
+    inputs => residentBandEstimate(ordinaryIncome(inputs),[[245100,.18],[383100,.26],[530200,.31],[695800,.36],[887000,.39],[1878600,.41],[Infinity,.45]],17820),
     {yearStart:'2026-03-01',yearEnd:'2027-02-28'}),
   PL: residentIncomeModel('PLN','Europe/Warsaw',
-    'Individual taxation under the ordinary progressive scale. Enter eligible employment costs and deductions, including deductible social insurance, yourself. Health insurance, special reliefs, solidarity levy and optional business regimes are excluded.',
-    [['Polish Ministry of Finance resident tax scale','https://podatki.gov.pl/en/residents']],
-    inputs => { const taxable = ordinaryIncome(inputs); return {taxable,incomeTax:Math.max(0,bandTax(taxable,[[120000,.12],[Infinity,.32]])-3600),contribution:0}; }),
+    'Individual taxation under the ordinary progressive scale, including standard annual employment costs for one job. Enter additional eligible deductions, including deductible social insurance. Health insurance, special reliefs, solidarity levy and optional business regimes are excluded.',
+    [['Polish Ministry of Finance resident tax scale','https://podatki.gov.pl/en/residents'],['2026 employment cost deduction','https://podatki.gov.pl/twoj-e-pit-rozlicz-roczny-pit-online/pytania-i-odpowiedzi/koszty-uzyskania-przychodow/71-ile-wynosza-koszty-uzyskania-przychodow-w-rozliczeniu-pit-za-2026-rok']],
+    inputs => { const standard = inputs.selfEmployed ? 0 : 3000; return residentBandEstimate(ordinaryIncome(inputs,standard),[[120000,.12],[Infinity,.32]],3600,{standard}); }),
   BG: residentIncomeModel('EUR','Europe/Sofia',
     'Ordinary Bulgarian income tax in euros for employees or registered sole traders. Enter legally deductible employment or business costs and social contributions yourself. Freelancer statutory expense allowances and compulsory payroll or social contributions are excluded.',
     [['National Revenue Agency personal income tax','https://nra.bg/wps/portal/nra-en/taxes.en/annual.income.tax.en/advance.income.tax.en'],['Personal Income Tax Act, Article 48','https://nra.bg/wps/wcm/connect/nra.bg25863/e0daae38-32b9-40b7-8c21-ff7feed98935/%D0%97%D0%94%D0%94%D0%A4%D0%9B%2B2026.pdf?MOD=AJPERES']],
-    inputs => { const taxable = ordinaryIncome(inputs); return {taxable,incomeTax:taxable*(inputs.selfEmployed ? .15 : .10),contribution:0}; })
+    inputs => residentBandEstimate(ordinaryIncome(inputs),[[Infinity,inputs.selfEmployed ? .15 : .10]]))
 });
 
 function calculatorCountryPicker(code) {
@@ -288,6 +311,27 @@ function paymentComparison(model, selfEmployed, paidValue, incomeTax, contributi
   </section>`;
 }
 
+function calculatorIncome(fields) {
+  return Math.round((Number(fields.income.value)||0) * (fields.frequency.value === 'monthly' ? 1200 : 100)) / 100;
+}
+
+function calculatorInputs(fields) {
+  return {
+    gross:calculatorIncome(fields), expenses:fields.expenses.disabled ? 0 : Number(fields.expenses.value),
+    pension:fields.pension && !fields.pension.disabled ? Number(fields.pension.value) : 0,
+    employment:fields.employment.value,selfEmployed:fields.employment.value === 'self',
+    region:fields.region?.value,tradingAllowance:Boolean(fields.tradingAllowance?.checked),
+    filingStatus:fields.filingStatus?.value,itemized:Number(fields.itemized?.value || 0),
+    regime:fields.regime?.value,ageGroup:fields.ageGroup?.value,
+    indiaDeductions:Number(fields.indiaDeductions?.value || 0),extraDeductions:Number(fields.extraDeductions?.value || 0),
+    standardWorkDeduction:Boolean(fields.standardWorkDeduction?.checked && !fields.standardWorkDeduction.disabled)
+  };
+}
+
+function taxBandMarkup() {
+  return '<div class="calc-year calc-wide" aria-live="polite"><span>Your marginal tax band</span><strong id="current-tax-band">Enter income to see your band</strong><small>Based on taxable income after deductions and allowances. Earlier bands are still taxed at their own rates.</small></div>';
+}
+
 function renderCalculator(code) {
   const model = taxModels[code];
   if (!model) return renderLocalRateCalculator(code);
@@ -302,7 +346,7 @@ function renderCalculator(code) {
     IN: `<label>Tax regime<select name="regime"><option value="new">New regime (default)</option><option value="old">Old regime</option></select></label>
       <label>Age at any point in the tax year<select name="ageGroup"><option value="under60">Under 60</option><option value="senior">60–79</option><option value="superSenior">80 or older</option></select><small>Used for the old-regime comparison.</small></label>
       <label>Annual eligible old-regime deductions (optional)<input name="indiaDeductions" type="number" min="0" max="1200000000" step=".01" placeholder="0"><small>Enter the eligible total after applying individual limits. The calculator applies the salary standard deduction separately.</small></label>`,
-    AU: `<label class="calc-check calc-wide" id="au-standard-work"><input type="checkbox" name="standardWorkDeduction"><span>Apply the eligible employee work-expense standard deduction (up to A$1,000)<small>When selected, enter only work expenses covered by the standard deduction. The estimate uses the higher amount.</small></span></label>`
+    AU: `<label class="calc-check calc-wide" id="au-standard-work"><input type="checkbox" name="standardWorkDeduction" checked><span>Apply the eligible employee work-expense standard deduction (up to A$1,000)<small>When selected, enter only work expenses covered by the standard deduction. The estimate uses the higher amount.</small></span></label>`
   };
   main.innerHTML = heading('Salary tax calculator',`Estimate tax on employment or self-employment income in ${byCode.get(code).name}.`, `<div class="actions">${Object.hasOwn(savingsGuides,code) ? savingsLink(code) : ''}${Object.hasOwn(filingModels,code) ? filingChecklistLink(code) : ''}</div>`) +
     `<div class="calc-layout"><section class="panel">
@@ -316,6 +360,8 @@ function renderCalculator(code) {
         <label id="expenses-field" ${code === 'AU' ? '' : 'hidden'}><span id="expenses-label">Annual deductible work expenses (optional)</span><input name="expenses" type="number" min="0" max="1200000000" step=".01" inputmode="decimal" placeholder="0.00" ${code === 'AU' ? '' : 'disabled'}></label>
         ${countryFields[code] || ''}
         ${model.extraDeductions ? '<label>Other eligible annual deductions (optional)<input name="extraDeductions" type="number" min="0" step=".01" placeholder="0"><small>Enter allowable amounts after local limits; exclude expenses already entered and allowances included automatically.</small></label>' : ''}
+        <section class="calc-wide calc-savings" aria-live="polite"><h3>Automatically included tax relief</h3><dl><div><dt>Standard deduction</dt><dd id="model-standard">—</dd></div><div><dt>Personal allowance or other automatic deduction</dt><dd id="model-allowance">—</dd></div><div><dt>Tax credits or rebates</dt><dd id="model-credits">—</dd></div></dl><p>These amounts already form part of the estimate. Other eligibility-based reliefs are described in the tax rules and optional inputs.</p></section>
+        ${taxBandMarkup()}
         ${code === 'GB' ? `<div class="calc-savings calc-wide" id="uk-contract-scope" hidden><p id="uk-contract-description"></p><div class="actions source-row">${ir35Link()}<span id="uk-umbrella-tool" hidden>${ext('HMRC umbrella pay calculator',ir35Sources.umbrellaPay)}</span></div></div>
           <label class="calc-check calc-wide" id="outside-salary-option" hidden><input type="checkbox" name="salaryOnly" required disabled><span>I’m entering personal PAYE salary only.</span></label>` : ''}
         <label class="calc-wide"><span id="tax-paid-label">Tax already paid (${model.currency}, optional)</span><input name="taxPaid" type="number" min="0" step=".01" inputmode="decimal" placeholder="Leave blank to skip" aria-labelledby="tax-paid-label" aria-describedby="tax-paid-help"><small id="tax-paid-help">${model.payments.instructions}</small></label>
@@ -337,7 +383,7 @@ function renderCalculator(code) {
   const percent = new Intl.NumberFormat('en', {style:'percent', maximumFractionDigits:1});
 
   main.querySelector('#calculator-country').addEventListener('change', event => location.hash = 'calculator/' + event.target.value);
-  form.addEventListener('input', () => {
+  function refreshModel() {
     const employment = fields.employment.value;
     const selfEmployed = employment === 'self';
     const contract = code === 'GB' && Object.hasOwn(ukContractProfiles,employment) ? ukContractProfiles[employment] : null;
@@ -372,36 +418,33 @@ function renderCalculator(code) {
     main.querySelector('#income-label').textContent = `${contract?.gross || (selfEmployed ? 'Gross business revenue' : 'Gross pay')} (${model.currency})`;
     main.querySelector('#income-help').textContent = contract?.input || (selfEmployed ? 'Enter revenue before business expenses.' : 'Enter pay before tax and pension contributions, including any bonus.');
     main.querySelector('#expenses-label').textContent = selfEmployed ? 'Annual allowable business expenses (optional)' : 'Annual deductible work expenses (optional)';
+    const inputs = calculatorInputs(fields);
+    const estimate = model.calculate({...inputs,expenses:Math.min(inputs.gross,inputs.expenses),pension:Math.min(inputs.gross,inputs.pension)});
+    for (const field of ['standard','allowance','credits']) {
+      const value = estimate.reliefs?.[field];
+      main.querySelector('#model-' + field).textContent = Number.isFinite(value) ? amount.format(value) : '—';
+    }
+    main.querySelector('#current-tax-band').textContent = fields.income.value === '' ? taxBandLabel(null,amount) : taxBandLabel(estimate.band,amount);
     results.innerHTML = initialResults;
-  });
+  }
+  form.addEventListener('input',refreshModel);
+  refreshModel();
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const gross = Math.round(fields.income.valueAsNumber * (fields.frequency.value === 'monthly' ? 1200 : 100)) / 100;
-    const expenses = fields.expenses.disabled ? 0 : Number(fields.expenses.value);
+    const inputs = calculatorInputs(fields);
+    const {gross,expenses,pension} = inputs;
     if (expenses > gross) {
       fields.expenses.setCustomValidity('Enter expenses no higher than the annual gross income. This calculator does not model business losses.');
       fields.expenses.reportValidity();
       return;
     }
-    const pension = fields.pension && !fields.pension.disabled ? Number(fields.pension.value) : 0;
     if (pension > gross) {
       fields.pension.setCustomValidity('Enter a contribution no higher than annual gross pay.');
       fields.pension.reportValidity();
       return;
     }
-    const inputs = {
-      gross, expenses, pension,
-      employment: fields.employment.value,
-      selfEmployed: fields.employment.value === 'self',
-      region: fields.region?.value, tradingAllowance: Boolean(fields.tradingAllowance?.checked),
-      filingStatus: fields.filingStatus?.value, itemized: Number(fields.itemized?.value || 0),
-      regime: fields.regime?.value, ageGroup: fields.ageGroup?.value,
-      indiaDeductions: Number(fields.indiaDeductions?.value || 0),
-      extraDeductions: Number(fields.extraDeductions?.value || 0),
-      standardWorkDeduction: Boolean(fields.standardWorkDeduction?.checked && !fields.standardWorkDeduction.disabled)
-    };
-    const {taxable, incomeTax, contribution} = model.calculate(inputs);
+    const {taxable, incomeTax, contribution, band} = model.calculate(inputs);
     const total = incomeTax + contribution;
     const afterTax = gross - expenses - pension - total;
     const contract = code === 'GB' && Object.hasOwn(ukContractProfiles,inputs.employment) ? ukContractProfiles[inputs.employment] : null;
@@ -410,6 +453,7 @@ function renderCalculator(code) {
       <dl>
         <div><dt>Annual gross income</dt><dd>${amount.format(gross)}</dd></div>
         <div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div>
+        ${band ? `<div><dt>Marginal income tax band</dt><dd>${taxBandLabel(band,amount)}</dd></div>` : ''}
         <div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div>
         ${model.contribution ? `<div><dt>${model.contribution}</dt><dd>${amount.format(contribution)}</dd></div>` : ''}
         <div><dt>Effective rate on gross income</dt><dd>${percent.format(gross ? total / gross : 0)}</dd></div>
@@ -462,6 +506,7 @@ function renderLocalRateCalculator(code) {
   const country = byCode.get(code);
   const preset = localTaxPreset(country);
   const presetBands = formatLocalTaxBands(preset.bands);
+  const reliefRule = localTaxReliefs[code];
   const currencyCodes = [...new Set([...Intl.supportedValuesOf('currency'),country.currency])].sort();
   const referenceDescription = preset.verified ? preset.note : presetBands
     ? `${preset.note || 'The year and bands are prefilled from a published international reference.'} TaxHub has not independently verified the full schedule. Confirm the annual thresholds, current local rules and applicable allowances before calculating.`
@@ -477,32 +522,73 @@ function renderLocalRateCalculator(code) {
         <label>Income frequency<select name="frequency"><option value="annual">Annual</option><option value="monthly">Monthly</option></select></label>
         <label>Gross income<input name="income" type="number" min="0" max="100000000000000" step="any" required></label>
         <label>Annual business or eligible work expenses<input name="expenses" type="number" min="0" step="any" placeholder="0"></label>
-        <label>Annual eligible allowances and deductions<input name="deductions" type="number" min="0" step="any" placeholder="0"></label>
+        <label>Annual standard deduction<input name="standardDeduction" type="number" min="0" step="any" placeholder="0"><small>We use the higher of the standard work deduction and actual expenses when applicable.</small></label>
+        <label>Annual personal allowances and other deductions<input name="deductions" type="number" min="0" step="any" placeholder="0"></label>
         <label>Annual non-refundable tax credits<input name="credits" type="number" min="0" step="any" placeholder="0"></label>
+        <div class="calc-wide calc-savings"><h3>Standard reliefs</h3><p id="local-relief-note"></p><button class="secondary" type="button" id="reset-local-reliefs">Reset to automatic amounts</button></div>
         <label>Tax already paid (annual, optional)<input name="taxPaid" type="number" min="0" step="any" placeholder="Leave blank to skip"></label>
+        ${taxBandMarkup()}
         <label class="calc-wide">Local marginal tax bands<textarea name="bands" rows="${Math.max(5,Math.min(12,preset.bands.length))}" required placeholder="10000 0&#10;30000 10&#10;* 20">${presetBands}</textarea><small>One cumulative annual income limit and marginal percentage per line. Use * for the final unlimited band. ${preset.bands.some(band => band.length === 3) ? 'The third column is the fixed annual tax at the lower threshold. ' : ''}You can edit these rates if the local rules differ.</small></label>
         ${presetBands && !preset.verified ? '<label class="calc-check calc-wide"><input type="checkbox" name="reviewedRates" required><span>I have checked that these annual bands apply to my tax year, currency and employment type.</span></label>' : ''}
         <div class="calc-wide"><button class="primary" type="submit">${icon('calculator')} Calculate tax and savings</button></div>
       </form></section><section class="panel calc-results" id="tax-results" aria-live="polite"><h2>Your estimate</h2><p>Enter income and local rates to calculate estimated tax.</p></section></div>
-      <section class="panel directory"><h2>Check local tax rules</h2><p>This calculator applies the schedule and deductions entered. Social insurance, special regimes, phase-outs and other taxes require separate calculations.</p><div class="actions"><a class="secondary" href="#country/${code}">Country tax guide</a>${preset.source ? ext(preset.verified ? 'Official tax rates' : preset.sourceTitle,preset.source) : ''}${guides[code]?.authority ? ext(...guides[code].authority) : ext('International tax summaries',taxIndex)}<a class="secondary" href="#advisors/${code}">Find a local tax professional</a></div>${preset.atlas ? `<p class="description">Reference data adapted from ${ext('TaxAtlas.io', 'https://taxatlas.io/data')} under ${ext('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/')}. Values may be incomplete or outdated.</p>` : ''}</section>`;
+      <section class="panel directory"><h2>Check local tax rules</h2><p>This calculator applies the schedule and deductions entered. Social insurance, special regimes, phase-outs and other taxes require separate calculations.</p><div class="actions"><a class="secondary" href="#country/${code}">Country tax guide</a>${preset.source ? ext(preset.verified ? 'Official tax rates' : preset.sourceTitle,preset.source) : ''}${(reliefRule?.sources || []).map(source => ext(...source)).join('')}${guides[code]?.authority ? ext(...guides[code].authority) : ext('International tax summaries',taxIndex)}<a class="secondary" href="#advisors/${code}">Find a local tax professional</a></div>${preset.atlas ? `<p class="description">Reference data adapted from ${ext('TaxAtlas.io', 'https://taxatlas.io/data')} under ${ext('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/')}. Values may be incomplete or outdated.</p>` : ''}</section>`;
   const form = main.querySelector('#local-tax-form');
   const fields = form.elements;
   const results = main.querySelector('#tax-results');
   const initialResults = results.innerHTML;
+  const manualReliefs = new Set();
+  const reliefFields = {standard:'standardDeduction',allowance:'deductions',credits:'credits'};
+  function readLocalInputs() {
+    return {gross:calculatorIncome(fields),expenses:Number(fields.expenses.value),selfEmployed:fields.employment.value === 'self',
+      standardOverride:manualReliefs.has('standardDeduction') ? Number(fields.standardDeduction.value) : undefined,
+      allowanceOverride:manualReliefs.has('deductions') ? Number(fields.deductions.value) : undefined};
+  }
+  function refreshReliefValues() {
+    const inputs = readLocalInputs();
+    const defaults = localReliefDefaults(code,fields.taxYear.value,fields.currency.value,inputs);
+    for (const [key,name] of Object.entries(reliefFields)) {
+      if (!manualReliefs.has(name)) fields[name].value = defaults[key] ?? '';
+    }
+    main.querySelector('#local-relief-note').textContent = defaults.rule
+      ? `${defaults.rule.note} Defaults assume an ordinary resident with one income. You can edit them for your circumstances.`
+      : 'No verified automatic relief amounts are available for this country, currency and year. Some personal allowances may already be included in the rate schedule. Enter only additional amounts you qualify for.';
+  }
+  function refreshLocalBand() {
+    const target = main.querySelector('#current-tax-band');
+    if (!fields.income.value) { target.textContent = 'Enter income to see your band'; return; }
+    try {
+      const bands = parseLocalTaxBands(fields.bands.value);
+      const taxable = Math.max(0,calculatorIncome(fields)-Math.max(Number(fields.expenses.value),Number(fields.standardDeduction.value))-Number(fields.deductions.value));
+      const amount = new Intl.NumberFormat('en',{style:'currency',currency:fields.currency.value});
+      target.textContent = taxBandLabel(incomeTaxBand(taxable,bands),amount);
+    } catch { target.textContent = 'Enter valid annual bands to see your rate'; }
+  }
   main.querySelector('#calculator-country').addEventListener('change',event => location.hash = 'calculator/' + event.target.value);
   form.addEventListener('input',event => {
     fields.bands.setCustomValidity('');
     fields.expenses.setCustomValidity('');
+    const name = event.target.name;
+    if (Object.values(reliefFields).includes(name)) manualReliefs.add(name);
+    if (['employment','taxYear','currency'].includes(name)) manualReliefs.clear();
     if (fields.reviewedRates && ['bands','taxYear','currency','employment'].includes(event.target.name)) fields.reviewedRates.checked = false;
+    refreshReliefValues();
+    refreshLocalBand();
     results.innerHTML = initialResults;
+  });
+  main.querySelector('#reset-local-reliefs').addEventListener('click',() => {
+    manualReliefs.clear(); refreshReliefValues(); refreshLocalBand(); results.innerHTML = initialResults;
   });
   for (const field of [fields.currency,fields.taxYear]) {
     field.addEventListener('change',() => {
       if (fields.currency.value !== preset.currency || fields.taxYear.value !== preset.year) {
         if (fields.bands.value === presetBands) fields.bands.value = '';
       } else if (!fields.bands.value) fields.bands.value = presetBands;
+      refreshReliefValues(); refreshLocalBand();
     });
   }
+  refreshReliefValues();
+  refreshLocalBand();
   form.addEventListener('submit',event => {
     event.preventDefault();
     const gross = Number(fields.income.value)*(fields.frequency.value === 'monthly' ? 12 : 1);
@@ -511,12 +597,14 @@ function renderLocalRateCalculator(code) {
     let bands;
     try { bands = parseLocalTaxBands(fields.bands.value); }
     catch (error) { fields.bands.setCustomValidity(error.message); fields.bands.reportValidity(); return; }
-    const {taxable,incomeTax} = calculateLocalTax(gross,expenses,deductions,credits,bands);
+    const standardDeduction = Number(fields.standardDeduction.value);
+    const eligibleExpenses = Math.max(expenses,standardDeduction);
+    const {taxable,incomeTax} = calculateLocalTax(gross,eligibleExpenses,deductions,credits,bands);
     const baseline = calculateLocalTax(gross,0,0,0,bands).incomeTax;
     const amount = new Intl.NumberFormat('en',{style:'currency',currency:fields.currency.value});
     const afterTax = gross-expenses-incomeTax;
     results.innerHTML = `<h2>Your estimate</h2><p>Estimated annual income tax using the displayed rates</p><div class="calc-total">${amount.format(incomeTax)}</div>
-      <dl><div><dt>Gross annual income</dt><dd>${amount.format(gross)}</dd></div><div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div><div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div><div class="calc-net"><dt>After income tax and entered expenses</dt><dd>${amount.format(afterTax)}</dd></div><div><dt>Monthly equivalent</dt><dd>${amount.format(afterTax/12)}</dd></div></dl>
+      <dl><div><dt>Gross annual income</dt><dd>${amount.format(gross)}</dd></div><div><dt>Work or standard deduction used</dt><dd>${amount.format(Math.min(gross,eligibleExpenses))}</dd></div><div><dt>Other allowances and deductions</dt><dd>${amount.format(deductions)}</dd></div><div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div><div><dt>Marginal income tax band</dt><dd>${taxBandLabel(incomeTaxBand(taxable,bands),amount)}</dd></div><div><dt>Tax credits or rebates entered</dt><dd>${amount.format(credits)}</dd></div><div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div><div class="calc-net"><dt>After income tax and entered expenses</dt><dd>${amount.format(afterTax)}</dd></div><div><dt>Monthly equivalent</dt><dd>${amount.format(afterTax/12)}</dd></div></dl>
       ${paymentComparison({payments:{}},fields.employment.value==='self',fields.taxPaid.value,incomeTax,0,amount)}<section class="calc-savings"><h3>Potential annual savings</h3><div class="calc-total">${amount.format(Math.max(0,baseline-incomeTax))}</div><p>Compared with the same gross income and tax schedule before the entered expenses, allowances and credits.</p></section>`;
   });
 }

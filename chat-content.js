@@ -52,6 +52,10 @@ function buildChatIndex(normalize) {
       (payments.selfEmployedInstructions ? '\nFor self-employed filers: ' + payments.selfEmployedInstructions : ''),
       'calculator/' + code, code, 'calculator inputs tax already paid withheld withholding instalments');
   }
+  for (const [code,rule] of Object.entries(localTaxReliefs)) {
+    add(byCode.get(code).name+' automatic tax reliefs',rule.year+'. '+rule.note,'calculator/'+code,code,'standard deduction personal allowance tax credit rebate employment type');
+  }
+  add('Automatic marginal tax band','Enter gross income and eligible deductions in the salary calculator. It displays the marginal band based on taxable income and applies the progressive rates to the relevant portions of income.','calculator',undefined,'tax bracket band salary calculation');
   for (const [, title, text] of movingSteps) {
     add(title, text, 'moving', undefined, 'moving abroad relocate checklist');
   }

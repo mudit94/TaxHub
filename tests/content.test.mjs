@@ -13,7 +13,7 @@ const context = vm.createContext({
   document: {querySelector: () => ({querySelector: () => ({textContent: 'TaxHub guidance'})})}
 });
 const run = code => vm.runInContext(code, context);
-for (const file of ['data', 'tax-schedules', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
+for (const file of ['data', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
   'filing', 'deadlines', 'scenarios', 'moving', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
@@ -51,7 +51,7 @@ test('tax-year labels and payment estimates retain their scope', () => {
 test('additional resident models calculate known thresholds', () => {
   const cases = [ ['NZ',15600,1638], ['SG',21000,0], ['IE',44000,4800],
     ['EE',18400,2200], ['DE',12348,0], ['CA',16452,0], ['AE',100000,0],
-    ['ZA',99000,0], ['PL',120000,10800], ['BG',20000,2000] ];
+    ['ZA',99000,0], ['PL',120000,10440], ['BG',20000,2000] ];
   for (const [code,gross,expected] of cases) {
     const result = evaluate(`taxModels.${code}.calculate({gross:${gross},expenses:0,selfEmployed:false})`);
     assert.ok(Math.abs(result.incomeTax-expected)<.01,code);
@@ -94,6 +94,28 @@ test('country presets have valid annual bands, matching currency and explicit pr
   assert.equal(run('localTaxPreset(byCode.get("VE")).verified'),false);
   assert.equal(run('localTaxPreset(byCode.get("KP")).bands.length'),0);
   assert.equal(run('calculateLocalTax(2100000,0,0,0,parseLocalTaxBands(formatLocalTaxBands(localTaxPreset(byCode.get("AO")).bands))).incomeTax'),198000);
+});
+
+test('automatic deduction defaults follow employment type, tax year and chargeable income', () => {
+  const employee = evaluate('localReliefDefaults("MY","2026","MYR",{gross:40000,expenses:0,selfEmployed:false})');
+  assert.equal(employee.allowance,9000);
+  assert.equal(employee.credits,400);
+  assert.equal(run('localReliefDefaults("MY","2026","MYR",{gross:50000,expenses:0,selfEmployed:false}).credits'),0);
+  assert.equal(run('localReliefDefaults("MY","2025","MYR",{gross:40000,expenses:0,selfEmployed:false}).allowance'),null);
+  assert.equal(run('localReliefDefaults("JP","2026","JPY",{gross:5000000,expenses:0,selfEmployed:false}).standard'),1440000);
+  assert.equal(run('localReliefDefaults("JP","2026","JPY",{gross:5000000,expenses:0,selfEmployed:true}).standard'),0);
+  assert.equal(run('localReliefDefaults("TH","2026","THB",{gross:400000,expenses:0,selfEmployed:false}).standard'),100000);
+  assert.equal(run('localReliefDefaults("PH","2026","PHP",{gross:500000,expenses:0,selfEmployed:true}).standard'),200000);
+  assert.equal(run('localReliefDefaults("PH","2026","PHP",{gross:500000,expenses:0,selfEmployed:false}).standard'),0);
+  assert.equal(run('localReliefDefaults("DM","2026","XCD",{gross:50000,expenses:0,selfEmployed:false}).allowance'),0);
+});
+
+test('marginal tax band tracks taxable income after allowances', () => {
+  assert.equal(run('incomeTaxBand(35000,parseLocalTaxBands("10000 0\\n30000 10\\n* 20")).rate'),.2);
+  assert.equal(run('incomeTaxBand(31000,parseLocalTaxBands(formatLocalTaxBands(localTaxPreset(byCode.get("MY")).bands))).rate'),.03);
+  assert.equal(run('taxModels.GB.calculate({gross:50000,expenses:0,selfEmployed:false,region:"rest"}).band.rate'),.2);
+  assert.equal(run('taxModels.GB.calculate({gross:60000,expenses:0,selfEmployed:false,region:"rest"}).band.rate'),.4);
+  assert.equal(run('taxModels.IN.calculate({gross:1000000,expenses:0,selfEmployed:false,regime:"new",ageGroup:"under60"}).reliefs.standard'),75000);
 });
 
 test('deadline export contains selected events, source links and folded UTF-8 lines', () => {
