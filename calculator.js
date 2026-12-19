@@ -230,7 +230,7 @@ Object.assign(taxModels, {
 
 function calculatorCountryPicker(code) {
   return `<label>Country<select id="calculator-country">${countries.map(country =>
-    `<option value="${country.code}" ${country.code === code ? 'selected' : ''}>${country.name}${Object.hasOwn(taxModels,country.code) ? '' : ' (enter local rates)'}</option>`).join('')}</select></label>`;
+    `<option value="${country.code}" ${country.code === code ? 'selected' : ''}>${country.name}${Object.hasOwn(taxModels,country.code) ? '' : localTaxPreset(country).bands.length ? ' (reference rates)' : ' (enter local rates)'}</option>`).join('')}</select></label>`;
 }
 
 function calculatorLink(code) {
@@ -429,35 +429,50 @@ function parseLocalTaxBands(value) {
   const lines = value.trim().split(/\r?\n/).filter(line => line.trim());
   if (!lines.length) throw new Error('Enter at least one local tax band.');
   let previous = 0;
+  const usesFixedTax = lines[0].trim().split(/\s+/).length === 3;
   return lines.map((line,index) => {
     const parts = line.trim().split(/\s+/);
     const upper = parts[0] === '*' ? Infinity : Number(parts[0]);
     const rate = Number(parts[1]);
-    if (parts.length !== 2 || !Number.isFinite(rate) || rate < 0 || rate > 100 ||
+    const fixed = usesFixedTax ? Number(parts[2]) : undefined;
+    if (parts.length !== (usesFixedTax ? 3 : 2) || !Number.isFinite(rate) || rate < 0 || rate > 100 ||
+        (usesFixedTax && (!Number.isFinite(fixed) || fixed < 0)) ||
         upper <= previous || (upper === Infinity ? parts[0] !== '*' || index !== lines.length-1 : !Number.isFinite(upper) || index === lines.length-1)) {
       throw new Error('Enter increasing income limits and rates from 0 to 100. The final line must use * for unlimited income.');
     }
     previous = upper;
-    return [upper,rate/100];
+    return usesFixedTax ? [upper,rate/100,fixed] : [upper,rate/100];
   });
 }
 
 function calculateLocalTax(gross, expenses, deductions, credits, bands) {
   const taxable = Math.max(0,gross-expenses-deductions);
-  const incomeTax = Math.max(0,bandTax(taxable,bands)-credits);
+  let beforeCredits = bandTax(taxable,bands);
+  if (bands[0].length === 3) {
+    const index = bands.findIndex(([upper]) => taxable <= upper);
+    const [,rate,fixed] = bands[index];
+    const lower = index === 0 ? 0 : bands[index-1][0];
+    beforeCredits = fixed + (taxable-lower)*rate;
+  }
+  const incomeTax = Math.max(0,beforeCredits-credits);
   return {taxable,incomeTax,contribution:0};
 }
 
 function renderLocalRateCalculator(code) {
   const country = byCode.get(code);
+  const preset = localTaxPreset(country);
+  const presetBands = formatLocalTaxBands(preset.bands);
   const currencyCodes = [...new Set([...Intl.supportedValuesOf('currency'),country.currency])].sort();
+  const referenceDescription = preset.verified ? preset.note : presetBands
+    ? `${preset.note || 'The year and bands are prefilled from a published international reference.'} TaxHub has not independently verified the full schedule. Confirm the annual thresholds, current local rules and applicable allowances before calculating.`
+    : 'A reliable annual local-currency schedule is not available for this country yet. Enter the applicable tax year and official bands.';
   main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`) +
     `<div class="calc-layout"><section class="panel"><h2>Income details</h2>
-      <p class="description">Local rates have not been verified in TaxHub yet. Enter the official rates, currency and eligible allowances for your tax year to calculate an estimate.</p>
+      <p class="description">${referenceDescription}${preset.reviewed ? ` Reference review date: ${preset.reviewed}.` : ''}</p>
       <form id="local-tax-form" class="calc-fields">
         ${calculatorCountryPicker(code)}
         <label>Currency<select name="currency" required>${currencyCodes.map(currency => `<option value="${currency}"${currency === country.currency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
-        <label>Tax year<input name="taxYear" required maxlength="24" placeholder="e.g. 2026"></label>
+        <label>Tax year<input name="taxYear" required maxlength="40" value="${preset.year}" placeholder="e.g. 2026"></label>
         <label>Employment type<select name="employment"><option value="employee">Employee</option><option value="self">Self-employed / sole trader</option></select></label>
         <label>Income frequency<select name="frequency"><option value="annual">Annual</option><option value="monthly">Monthly</option></select></label>
         <label>Gross income<input name="income" type="number" min="0" max="100000000000000" step="any" required></label>
@@ -465,16 +480,29 @@ function renderLocalRateCalculator(code) {
         <label>Annual eligible allowances and deductions<input name="deductions" type="number" min="0" step="any" placeholder="0"></label>
         <label>Annual non-refundable tax credits<input name="credits" type="number" min="0" step="any" placeholder="0"></label>
         <label>Tax already paid (annual, optional)<input name="taxPaid" type="number" min="0" step="any" placeholder="Leave blank to skip"></label>
-        <label class="calc-wide">Local marginal tax bands<textarea name="bands" rows="5" required placeholder="10000 0&#10;30000 10&#10;* 20"></textarea><small>Example format only: enter one cumulative income limit and rate in percent per line, separated by a space. Use * for the last unlimited band (or a single line for a flat tax). Enter the actual rates for your location.</small></label>
+        <label class="calc-wide">Local marginal tax bands<textarea name="bands" rows="${Math.max(5,Math.min(12,preset.bands.length))}" required placeholder="10000 0&#10;30000 10&#10;* 20">${presetBands}</textarea><small>One cumulative annual income limit and marginal percentage per line. Use * for the final unlimited band. ${preset.bands.some(band => band.length === 3) ? 'The third column is the fixed annual tax at the lower threshold. ' : ''}You can edit these rates if the local rules differ.</small></label>
+        ${presetBands && !preset.verified ? '<label class="calc-check calc-wide"><input type="checkbox" name="reviewedRates" required><span>I have checked that these annual bands apply to my tax year, currency and employment type.</span></label>' : ''}
         <div class="calc-wide"><button class="primary" type="submit">${icon('calculator')} Calculate tax and savings</button></div>
       </form></section><section class="panel calc-results" id="tax-results" aria-live="polite"><h2>Your estimate</h2><p>Enter income and local rates to calculate estimated tax.</p></section></div>
-      <section class="panel directory"><h2>Check local tax rules</h2><p>This calculator applies the schedule and deductions entered. Social insurance, special regimes, phase-outs and other taxes require separate calculations.</p><div class="actions"><a class="secondary" href="#country/${code}">Country tax guide</a>${guides[code]?.authority ? ext(...guides[code].authority) : ext('International tax summaries',taxIndex)}<a class="secondary" href="#advisors/${code}">Find a local tax professional</a></div></section>`;
+      <section class="panel directory"><h2>Check local tax rules</h2><p>This calculator applies the schedule and deductions entered. Social insurance, special regimes, phase-outs and other taxes require separate calculations.</p><div class="actions"><a class="secondary" href="#country/${code}">Country tax guide</a>${preset.source ? ext(preset.verified ? 'Official tax rates' : preset.sourceTitle,preset.source) : ''}${guides[code]?.authority ? ext(...guides[code].authority) : ext('International tax summaries',taxIndex)}<a class="secondary" href="#advisors/${code}">Find a local tax professional</a></div>${preset.atlas ? `<p class="description">Reference data adapted from ${ext('TaxAtlas.io', 'https://taxatlas.io/data')} under ${ext('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/')}. Values may be incomplete or outdated.</p>` : ''}</section>`;
   const form = main.querySelector('#local-tax-form');
   const fields = form.elements;
   const results = main.querySelector('#tax-results');
   const initialResults = results.innerHTML;
   main.querySelector('#calculator-country').addEventListener('change',event => location.hash = 'calculator/' + event.target.value);
-  form.addEventListener('input',() => { fields.bands.setCustomValidity(''); fields.expenses.setCustomValidity(''); results.innerHTML = initialResults; });
+  form.addEventListener('input',event => {
+    fields.bands.setCustomValidity('');
+    fields.expenses.setCustomValidity('');
+    if (fields.reviewedRates && ['bands','taxYear','currency','employment'].includes(event.target.name)) fields.reviewedRates.checked = false;
+    results.innerHTML = initialResults;
+  });
+  for (const field of [fields.currency,fields.taxYear]) {
+    field.addEventListener('change',() => {
+      if (fields.currency.value !== preset.currency || fields.taxYear.value !== preset.year) {
+        if (fields.bands.value === presetBands) fields.bands.value = '';
+      } else if (!fields.bands.value) fields.bands.value = presetBands;
+    });
+  }
   form.addEventListener('submit',event => {
     event.preventDefault();
     const gross = Number(fields.income.value)*(fields.frequency.value === 'monthly' ? 12 : 1);
@@ -487,7 +515,7 @@ function renderLocalRateCalculator(code) {
     const baseline = calculateLocalTax(gross,0,0,0,bands).incomeTax;
     const amount = new Intl.NumberFormat('en',{style:'currency',currency:fields.currency.value});
     const afterTax = gross-expenses-incomeTax;
-    results.innerHTML = `<h2>Your estimate</h2><p>Estimated annual income tax using the rates you entered</p><div class="calc-total">${amount.format(incomeTax)}</div>
+    results.innerHTML = `<h2>Your estimate</h2><p>Estimated annual income tax using the displayed rates</p><div class="calc-total">${amount.format(incomeTax)}</div>
       <dl><div><dt>Gross annual income</dt><dd>${amount.format(gross)}</dd></div><div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div><div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div><div class="calc-net"><dt>After income tax and entered expenses</dt><dd>${amount.format(afterTax)}</dd></div><div><dt>Monthly equivalent</dt><dd>${amount.format(afterTax/12)}</dd></div></dl>
       ${paymentComparison({payments:{}},fields.employment.value==='self',fields.taxPaid.value,incomeTax,0,amount)}<section class="calc-savings"><h3>Potential annual savings</h3><div class="calc-total">${amount.format(Math.max(0,baseline-incomeTax))}</div><p>Compared with the same gross income and tax schedule before the entered expenses, allowances and credits.</p></section>`;
   });

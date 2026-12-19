@@ -243,7 +243,8 @@
     if (topic) {
       const [,path,label,description,models] = topic;
       if (path === 'calculator' && country && !Object.hasOwn(taxModels,code)) {
-        return message('The calculator for '+country.name+' uses local rates and allowances you enter. Check the applicable rules for your tax year before calculating.', [[country.name+' tax calculator','calculator/'+code]]);
+        const preset = localTaxPreset(country);
+        return message(preset.bands.length ? 'The calculator for '+country.name+' pre-fills a reference tax year and marginal bands. Check that the rates and allowances apply to you before calculating.' : 'The calculator for '+country.name+' needs local annual tax bands. Check the applicable rules before calculating.', [[country.name+' tax calculator','calculator/'+code]]);
       }
       if (models && !Object.hasOwn(models,code)) {
         pending = q;

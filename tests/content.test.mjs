@@ -13,7 +13,7 @@ const context = vm.createContext({
   document: {querySelector: () => ({querySelector: () => ({textContent: 'TaxHub guidance'})})}
 });
 const run = code => vm.runInContext(code, context);
-for (const file of ['data', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
+for (const file of ['data', 'tax-schedules', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
   'filing', 'deadlines', 'scenarios', 'moving', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
@@ -75,6 +75,25 @@ test('every country has a valid default currency and built-in models agree', () 
   assert.equal(run('byCode.get("MY").currency'),'MYR');
   assert.equal(run('byCode.get("ZW").currency'),'ZWG');
   assert.equal(run('byCode.get("BG").currency'),'EUR');
+});
+
+test('country presets have valid annual bands, matching currency and explicit provenance', () => {
+  const all = evaluate('countries.filter(country => !Object.hasOwn(taxModels,country.code)).map(country => ({code:country.code,currency:country.currency,preset:localTaxPreset(country)}))');
+  for (const {code,currency,preset} of all) {
+    assert.equal(preset.currency,currency,code);
+    if (!preset.bands.length) continue;
+    assert.ok(preset.year && preset.source,code);
+    assert.doesNotThrow(() => run(`parseLocalTaxBands(formatLocalTaxBands(${JSON.stringify(preset.bands)}))`),code);
+  }
+  assert.equal(run('localTaxPreset(byCode.get("MY")).year'),'2026');
+  assert.equal(run('formatLocalTaxBands(localTaxPreset(byCode.get("MY")).bands).split("\\n")[0]'),'5000 0');
+  assert.equal(run('calculateLocalTax(100000,0,0,0,parseLocalTaxBands(formatLocalTaxBands(localTaxPreset(byCode.get("MY")).bands))).incomeTax'),9400);
+  assert.equal(run('localTaxPreset(byCode.get("ZW")).currency'),'ZWG');
+  assert.equal(run('localTaxPreset(byCode.get("MV")).bands.at(-1)[1]'),15);
+  assert.equal(run('localTaxPreset(byCode.get("VE")).bands[0][0]'),43000);
+  assert.equal(run('localTaxPreset(byCode.get("VE")).verified'),false);
+  assert.equal(run('localTaxPreset(byCode.get("KP")).bands.length'),0);
+  assert.equal(run('calculateLocalTax(2100000,0,0,0,parseLocalTaxBands(formatLocalTaxBands(localTaxPreset(byCode.get("AO")).bands))).incomeTax'),198000);
 });
 
 test('deadline export contains selected events, source links and folded UTF-8 lines', () => {
