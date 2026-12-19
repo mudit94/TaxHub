@@ -45,7 +45,124 @@ const savingsGuides = {
   ]
 };
 
+const canadaReliefs = 'https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/deductions-credits-expenses.html';
+const irelandReliefs = 'https://www.revenue.ie/en/personal-tax-credits-reliefs-and-exemptions/differences-between-tax-credits-reliefs-and-exemptions/tax-reliefs.aspx';
+const estoniaReliefs = 'https://www.emta.ee/en/private-client/taxes-and-payment/tax-incentives';
+const malaysiaReliefs = 'https://www.hasil.gov.my/individu/pelepasan-cukai/';
+const southAfricaReliefs = 'https://www.sars.gov.za/about/sars-tax-and-customs-system/budget/budget-2026-frequently-asked-questions/';
+Object.assign(savingsGuides, {
+  CA: [
+    ['all','Review RRSP and first-home savings deductions','Check your available RRSP contribution room and whether you are eligible for a First Home Savings Account (FHSA). Qualifying contributions may reduce taxable income. Review withdrawal rules and contribution deadlines.',canadaReliefs],
+    ['all','Review family, tuition and medical credits','Check the credits available for eligible dependants, tuition, medical expenses, disability and charitable donations, including provincial or territorial rules.',canadaReliefs],
+    ['employee','Claim eligible employment expenses','Review employment expenses and the Canada employment amount. Confirm any employer certification and expense requirements before claiming.',canadaReliefs],
+    ['self','Deduct eligible business expenses','Keep records of expenses incurred to earn business income and review the separate rules for vehicle, home-office and capital costs.',canadaReliefs]
+  ],
+  SG: [
+    ['all','Review earned income relief','The amount of earned-income relief depends on age and earned income. Compare the applicable amount with the calculator’s under-55 assumption.',taxModels.SG.sources[1][1]],
+    ['self','Compare actual and deemed business expenses','Claim documented allowable expenses. Eligible commission agents, drivers and other specified workers can compare prescribed expense ratios with actual expenses. Capital costs have separate allowance rules.','https://www.iras.gov.sg/taxes/individual-income-tax/self-employed-and-partnerships/business-expenses-and-deductions']
+  ],
+  IE: [
+    ['all','Check available tax credits and reliefs','Review personal, employee or earned-income credits, qualifying tuition, rent-a-room relief and other personal reliefs. Eligibility and claim amounts differ.',irelandReliefs],
+    ['employee','Review pension contributions','Check eligible occupational pensions, PRSAs and additional voluntary contributions. Income tax relief is subject to age and earnings limits. USC and PRSI have separate treatment.','https://www.revenue.ie/en/jobs-and-pensions/pension/relief/index.aspx'],
+    ['self','Claim earned-income credit','Review the earned-income credit and its interaction with employee credits if you also have employment income.',taxModels.IE.sources[1][1]]
+  ],
+  NZ: [
+    ['all','Check independent earner and donation tax credits','Review the income and eligibility conditions for the independent earner credit. Keep receipts for donations to approved donee organisations and claim qualifying donation credits separately.','https://www.ird.govt.nz/-/media/project/ir/home/documents/forms-and-guides/ir1---ir99/ir3g/ir3g-2026.pdf'],
+    ['self','Claim allowable business costs','Calculate net profit after qualifying expenses. Keep records of business use of your home and vehicle, including a logbook where required.','https://www.ird.govt.nz/roles/self-employed']
+  ],
+  EE: [
+    ['all','Use the basic exemption and pension relief','Review the annual basic exemption and voluntary funded pension deduction. For 2026 the latter is limited to 15% of income and €6,000.',estoniaReliefs],
+    ['all','Review training costs and donations','Qualifying training, gifts and donations share an annual €1,200 limit in 2026 and cannot exceed half of taxable income in Estonia.',estoniaReliefs],
+    ['employee','Check payroll exemptions','Make sure your employer has the correct basic-exemption application and treatment of mandatory contributions.',taxModels.EE.sources[0][1]]
+  ],
+  DE: [
+    ['employee','Compare employee lump sum with actual costs','The annual employee lump sum is €1,230. Review eligible documented work-related expenses and claim the applicable amount.',taxModels.DE.sources[1][1]],
+    ['all','Check special expenses','Review the rules for deductible pension and insurance contributions, charitable donations and other special expenses. The ordinary special-expense lump sum is already assumed by the calculator.','https://www.bundesfinanzministerium.de/Content/EN/Standardartikel/Press_Room/Publications/Brochures/abc-of-taxes.pdf?__blob=publicationFile&v=3']
+  ],
+  ZA: [
+    ['all','Review retirement contributions','For 2026/27, qualifying retirement fund contributions are subject to a 27.5% income-based limit and annual R430,000 cap. Check the rules on taxable income and carried-forward contributions.',southAfricaReliefs],
+    ['all','Check medical credits and donations','Review medical scheme fees credits, additional qualifying medical costs and donations to qualifying public benefit organisations with section 18A documentation.', 'https://www.sars.gov.za/individuals/i-need-help-with-my-tax/your-tax-questions-answered/individual-deductions/'],
+    ['employee','Review business travel and qualifying employment costs','Check whether your travel allowance or business mileage qualifies and keep a logbook. Other salary deductions are restricted.',southAfricaReliefs],
+    ['self','Review deductions for trade income','Review the costs of earning commission or business income, and the specific restrictions that apply to your income category.','https://www.sars.gov.za/individuals/i-need-help-with-my-tax/your-tax-questions-answered/individual-deductions/']
+  ],
+  PL: [
+    ['all','Review family and other personal reliefs','Check current eligibility for child, internet, rehabilitation and other PIT reliefs, including any age, income and duration conditions.','https://podatki.gov.pl/twoj-e-pit-rozlicz-roczny-pit-online/en-pit-36-za-2025-rok'],
+    ['employee','Check employment costs','Review the annual employment cost deduction and whether commuting or multiple jobs qualify for another amount.',taxModels.PL.sources[1][1]],
+    ['self','Check which business tax regime applies','Compare the applicable ordinary scale with other eligible business regimes using the Ministry of Finance rules. Verify which deductions each regime permits.',taxModels.PL.sources[0][1]]
+  ],
+  BG: [
+    ['all','Review personal income tax reliefs','Review the current Personal Income Tax Act and annual return for applicable personal reliefs, eligibility and documentation.',taxModels.BG.sources[1][1]],
+    ['self','Confirm taxable professional or business income','Check the income category, eligible expenses, statutory expense rules and advance income tax before estimating liability.',taxModels.BG.sources[0][1]]
+  ],
+  AE: [
+    ['employee','Check which income is outside corporate tax','Wages and qualifying personal investment or real-estate investment income are outside the natural-person business tax rules. Check foreign tax obligations if applicable.',taxModels.AE.sources[0][1]],
+    ['self','Review small business relief','Check whether you can elect Small Business Relief for a qualifying period ending by 31 December 2026, including the AED 3 million revenue condition and other restrictions.','https://tax.gov.ae/datafolder/Files/Legislation/Corporate%20Tax/Ministerial%20Decision%20No.%2073%20of%202023%20-%20for%20publishing.pdf'],
+    ['self','Check whether business turnover triggers corporate tax','A natural person’s UAE business turnover must exceed AED 1 million in the calendar year to fall within corporate tax registration rules. Review allowable business costs and separate personal income.',taxModels.AE.sources[0][1]]
+  ],
+  MY: [
+    ['all','Review personal and family relief','Check personal relief, qualifying spouse and child relief, eligible childcare and parental medical expenses. Each category has its own conditions.',malaysiaReliefs],
+    ['all','Review retirement, insurance and education relief','Check qualifying EPF and life insurance, private retirement scheme, medical or education insurance and eligible education savings. Apply the current assessment-year limits.',malaysiaReliefs],
+    ['all','Check lifestyle, medical and first-home interest relief','Review eligible expenses and qualifying first-home loan interest, including the property price, purchase agreement period and restrictions.',malaysiaReliefs],
+    ['employee','Review social security contributions','Check qualifying SOCSO or employment insurance contributions and the applicable annual relief limit.',malaysiaReliefs]
+  ],
+  CH: [
+    ['all','Review Pillar 3a retirement contributions','Qualifying contributions to the restricted third pillar are deductible within annual limits. Compare limits for people with and without occupational pension coverage and review withdrawal taxation.','https://www.ch.ch/en/taxes-and-finances/old-age-pension/3rd-pillar/'],
+    ['all','Check cantonal and federal deductions','Review the deductions applicable in your canton and for direct federal tax. The calculator covers direct federal tax only.','https://www.ch.ch/de/steuern-und-finanzen/steuererklarung/']
+  ],
+  SE: [
+    ['employee','Review work travel deductions','Use the Swedish Tax Agency guidance to check eligibility for commuting and work travel deductions, including current thresholds and record requirements.','https://www.skatteverket.se/servicelankar/otherlanguages/inenglishengelska/individualsandemployees/declaringtaxesforindividuals/commondeductionsinthetaxreturn.4.7be5268414bea064694c75e.html']
+  ],
+  KR: [
+    ['employee','Review year-end tax settlement','Check the National Tax Service year-end settlement guidance for eligible income deductions and credits, including rules for resident and non-resident employees.','https://nts.go.kr/nts/na/ntt/selectNttInfo.do?nttSn=1347723']
+  ],
+  NG: [
+    ['all','Review eligible rent and pension deductions','Check the 2026 personal income tax guidance for rent relief, pension contributions and other qualifying statutory deductions. Apply the eligibility and caps before entering them.',officialTaxSchedules.NG.source]
+  ],
+  PA: [
+    ['all','Review qualifying educational expenses','Check the Ministry of Economy and Finance guidance for eligible educational expenses and the applicable limits and documentation.',officialTaxSchedules.PA.source]
+  ],
+  CY: [
+    ['all','Review the 2026 tax reform','Check the updated income-tax threshold, new household and personal deductions, and their eligibility conditions for the 2026 tax year.','https://www.gov.cy/taxreform/']
+  ],
+  LK: [
+    ['all','Check personal relief and qualifying rental relief','The Inland Revenue Department publishes personal relief and a separate rental-income relief for qualifying resident individuals. Confirm the applicable assessment year and income category.','https://www.ird.gov.lk/en/publications/SitePages/tax_chart_2526.aspx?menuid=140408']
+  ],
+  CL: [
+    ['all','Compare voluntary pension savings regimes','Check the APV tax treatment. Eligible contributions under regime B can reduce taxable income, and early withdrawals may be taxed. Review annual limits and both available regimes.','https://www.sii.cl/servicios_online/renta/guia_practica_renta_2026.pdf'],
+    ['all','Review mortgage interest deductions','Check eligible mortgage interest actually paid for qualifying housing and the income-based conditions on the deduction.','https://www.sii.cl/preguntas_frecuentes/declaracion_renta/001_140_8361.htm']
+  ],
+  BO: [
+    ['employee','Review RC-IVA deductions and invoice credits','Check the applicable minimum-wage-based exemptions and credits, and record eligible purchase invoices using Form 110. Confirm invoice dates and submission requirements.','https://www.impuestos.gob.bo/index.php/rc-iva-dependientes/']
+  ]
+});
+
+// The calculator's sourced statutory reliefs also inform the savings guide.
+for (const [code, rule] of Object.entries(localTaxReliefs)) {
+  const entries = savingsGuides[code] ||= [];
+  entries.push(['all','Review automatic deductions and credits',rule.note,rule.sources[0][1]]);
+  for (const [label,url] of rule.sources.slice(1)) {
+    entries.push(['all',label,'Review the official eligibility rules, applicable limits and claim procedures for this measure.',url]);
+  }
+}
+
 const savingsAudiences = {all:'Individuals', employee:'Employees', self:'Self-employed', inside:'Inside IR35', outside:'Outside IR35', umbrella:'Umbrella company'};
+
+function savingsOptionsFor(country) {
+  const specific = savingsGuides[country.code] || [];
+  if (['IN','GB','US','AU'].includes(country.code)) return specific;
+  const preset = localTaxPreset(country);
+  const reference = guides[country.code]?.authority?.[1] || taxModels[country.code]?.sources[0]?.[1] || (preset.verified ? preset.source : taxIndex);
+  const label = reference === taxIndex ? 'International tax reference' : 'Tax authority reference';
+  const review = [
+    ['all','Check personal and family relief eligibility','Check whether local law permits deductions, allowances, credits or exemptions for your filing status, dependants, retirement savings, disability, medical expenses and donations. Confirm each amount and the relevant tax year.',reference,label],
+    ['employee','Review salary deductions and payroll benefits','Check whether employee work expenses, compulsory contributions or employer benefits qualify for relief. Confirm the rules for reimbursed costs and any standard allowance before entering amounts.',reference,label],
+    ['self','Review business costs and eligible tax regimes','Find out whether documented business expenses, capital allowances or a simplified tax regime apply to your activity. Confirm which taxes and registration rules apply to self-employment.',reference,label]
+  ];
+  if (embeddedAllowanceCountries.has(country.code) && preset.bands.length) {
+    review.unshift(['all','Check the tax-free threshold','The calculator’s reference schedule includes a zero-rate band. Check whether the threshold applies to your income category and residency before claiming any separate allowance.',preset.source,preset.verified ? 'Tax authority reference' : 'Published tax reference']);
+  }
+  return [...specific,...review];
+}
 
 function savingsLink(code) {
   return `<a class="secondary" href="#savings/${code}">Tax savings ${icon('arrow')}</a>`;
@@ -53,24 +170,26 @@ function savingsLink(code) {
 
 function renderSavings(code) {
   const country = byCode.get(code);
-  const sortedCodes = Object.keys(savingsGuides).sort((a,b) => byCode.get(a).name.localeCompare(byCode.get(b).name));
+  const entries = savingsOptionsFor(country);
+  const year = taxModels[code]?.year || localTaxPreset(country).year || 'Confirm with local authority';
   main.innerHTML = heading(`Tax savings in ${country.name}`, 'Review deductions, credits and other reliefs that may apply to your income.', calculatorLink(code)) +
     `<section class="panel savings-controls">
-      <label>Country<select id="savings-country">${sortedCodes.map(key => `<option value="${key}" ${key === code ? 'selected' : ''}>${byCode.get(key).name}</option>`).join('')}</select></label>
+      <label>Country<select id="savings-country">${countries.map(item => `<option value="${item.code}" ${item.code === code ? 'selected' : ''}>${item.name}</option>`).join('')}</select></label>
       <label>Employment type<select id="savings-employment"><option value="all">Show all options</option><option value="employee">Employee</option><option value="self">Self-employed</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
-      <p>Tax year <strong>${taxModels[code].year}</strong></p>
+      <p>Calculator tax year <strong>${year}</strong></p>
     </section>
+    <p class="description">${savingsGuides[code]?.length ? 'Country-specific measures and eligibility checks. Confirm the tax year and conditions on each linked source.' : 'Local relief amounts are awaiting verification. These eligibility checks help you research the applicable rules before entering any amounts.'}</p>
     <div class="grid savings-grid" id="savings-options" aria-live="polite"></div>
     <section class="panel directory"><h2>Check what you can claim</h2><p>Use the official links to check eligibility, limits and records for each measure. The salary calculator covers the items listed in its scope. For other deductions or credits, use the authority’s filing guidance or ask a local tax professional.</p><div class="actions"><a href="#advisors/${code}" class="text-link">Find a tax professional ${icon('arrow')}</a>${code === 'GB' ? ir35Link() : ''}</div></section>`;
 
   const employment = main.querySelector('#savings-employment');
   const options = main.querySelector('#savings-options');
   function showOptions() {
-    options.innerHTML = savingsGuides[code].filter(([audience]) =>
+    options.innerHTML = entries.filter(([audience]) =>
       employment.value === 'all' || audience === 'all' || audience === employment.value
-    ).map(([audience,title,details,url]) => `<article class="card savings-card">
+    ).map(([audience,title,details,url,label]) => `<article class="card savings-card">
       <span class="savings-audience">${savingsAudiences[audience]}</span>
-      <h3>${title}</h3><p>${details}</p><div class="source-row">${ext('Official guidance',url)}</div>
+      <h3>${title}</h3><p>${details}</p><div class="source-row">${ext(label || 'Official guidance',url)}</div>
     </article>`).join('');
   }
   employment.addEventListener('change', showOptions);

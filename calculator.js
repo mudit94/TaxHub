@@ -511,7 +511,7 @@ function renderLocalRateCalculator(code) {
   const referenceDescription = preset.verified ? preset.note : presetBands
     ? `${preset.note || 'The year and bands are prefilled from a published international reference.'} TaxHub has not independently verified the full schedule. Confirm the annual thresholds, current local rules and applicable allowances before calculating.`
     : 'A reliable annual local-currency schedule is not available for this country yet. Enter the applicable tax year and official bands.';
-  main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`) +
+  main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`, savingsLink(code)) +
     `<div class="calc-layout"><section class="panel"><h2>Income details</h2>
       <p class="description">${referenceDescription}${preset.reviewed ? ` Reference review date: ${preset.reviewed}.` : ''}</p>
       <form id="local-tax-form" class="calc-fields">

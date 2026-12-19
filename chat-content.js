@@ -25,9 +25,14 @@ function buildChatIndex(normalize) {
   for (const {term, definition, example, group} of glossaryTerms) {
     add(term, [definition, example].filter(Boolean).join('\n'), 'glossary', undefined, group);
   }
-  for (const [code, entries] of Object.entries(savingsGuides)) {
-    for (const [audience, title, text] of entries) {
+  for (const country of countries) {
+    const {code} = country;
+    for (const [audience, title, text] of savingsGuides[code] || []) {
       add(title, text, 'savings/' + code, code, 'tax saving deduction ' + (savingsAudiences[audience] || ''));
+    }
+    if (!savingsGuides[code]?.length) {
+      add(country.name + ' tax savings checklist', savingsOptionsFor(country).map(([,title,details]) => title + '. ' + details).join('\n'),
+        'savings/' + code, code, 'tax saving deduction relief credit allowance');
     }
   }
   for (const [code, model] of Object.entries(filingModels)) {

@@ -20,6 +20,15 @@ for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs',
 run("const byCode = new Map(countries.map(country => [country.code, country]));");
 const evaluate = code => JSON.parse(JSON.stringify(run(code)));
 
+test('tax savings guidance covers every country and keeps country-specific source links', () => {
+  assert.equal(run('countries.every(country => savingsOptionsFor(country).length > 0)'), true);
+  assert.ok(run('Object.keys(savingsGuides).length >= 35'));
+  assert.ok(run('savingsOptionsFor(byCode.get("MY")).some(entry => entry[1].includes("retirement"))'));
+  assert.ok(run('savingsOptionsFor(byCode.get("GB")).some(entry => entry[0] === "outside")'));
+  assert.ok(run('savingsOptionsFor(byCode.get("AF")).some(entry => entry[0] === "self")'));
+  assert.equal(run('countries.every(country => savingsOptionsFor(country).every(entry => entry[3].startsWith("https://")))'),true);
+});
+
 test('advisor contacts use supported jurisdictions and distinguish sourced profiles from referrals', () => {
   const entries = evaluate('advisors');
   assert.ok(new Set(entries.map(person => person.country).filter(Boolean)).size >= 197);
