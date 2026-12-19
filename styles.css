@@ -126,6 +126,9 @@ dialog .primary{justify-self:start}
 .savings-controls strong{display:block;color:var(--ink);font-size:14px}
 .savings-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .savings-card p{margin:0;flex:1}
+.savings-measure{display:grid;gap:9px;width:100%;margin:0;flex:1}
+.savings-measure dt{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.savings-measure dd{font-size:14px;line-height:1.45;margin:0;overflow-wrap:anywhere}
 .savings-audience{background:#eaf1ff;color:#264fa4;border-radius:20px;padding:3px 9px;font-size:11px;font-weight:700}
 @media(max-width:620px){.savings-controls{grid-template-columns:1fr 1fr;gap:12px}.savings-controls p{grid-column:1/-1}.savings-controls strong{display:inline;margin-left:4px}}
 .calc-savings{margin-top:18px;padding:15px;border:1px solid #d4e3ff;border-radius:10px;background:#f3f7ff}

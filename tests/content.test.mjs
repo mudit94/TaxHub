@@ -13,7 +13,7 @@ const context = vm.createContext({
   document: {querySelector: () => ({querySelector: () => ({textContent: 'TaxHub guidance'})})}
 });
 const run = code => vm.runInContext(code, context);
-for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings', 'glossary', 'planning',
+for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning',
   'filing', 'deadlines', 'scenarios', 'moving', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
@@ -22,7 +22,10 @@ const evaluate = code => JSON.parse(JSON.stringify(run(code)));
 
 test('tax savings guidance covers every country and keeps country-specific source links', () => {
   assert.equal(run('countries.every(country => savingsOptionsFor(country).length > 0)'), true);
-  assert.ok(run('Object.keys(savingsGuides).length >= 35'));
+  assert.equal(run('Object.keys(savingsGuides).length'),run('countries.length'));
+  assert.ok(run('new Set(worldwideSavingsMeasures.map(row => row[0])).size >= 153'));
+  assert.equal(run('worldwideSavingsMeasures.every(row => row.length === 8 && row.slice(2).every(Boolean))'),true);
+  assert.ok(run('savingsOptionsFor(byCode.get("AL")).some(entry => entry[5]?.includes("600,000"))'));
   assert.ok(run('savingsOptionsFor(byCode.get("MY")).some(entry => entry[1].includes("retirement"))'));
   assert.ok(run('savingsOptionsFor(byCode.get("GB")).some(entry => entry[0] === "outside")'));
   assert.ok(run('savingsOptionsFor(byCode.get("AF")).some(entry => entry[0] === "self")'));

@@ -145,6 +145,10 @@ for (const [code, rule] of Object.entries(localTaxReliefs)) {
   }
 }
 
+for (const [code,audience,title,eligibility,limit,url,period,label] of worldwideSavingsMeasures) {
+  (savingsGuides[code] ||= []).push([audience,title,eligibility,url,label,limit,period]);
+}
+
 const savingsAudiences = {all:'Individuals', employee:'Employees', self:'Self-employed', inside:'Inside IR35', outside:'Outside IR35', umbrella:'Umbrella company'};
 
 function savingsOptionsFor(country) {
@@ -178,7 +182,7 @@ function renderSavings(code) {
       <label>Employment type<select id="savings-employment"><option value="all">Show all options</option><option value="employee">Employee</option><option value="self">Self-employed</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
       <p>Calculator tax year <strong>${year}</strong></p>
     </section>
-    <p class="description">${savingsGuides[code]?.length ? 'Country-specific measures and eligibility checks. Confirm the tax year and conditions on each linked source.' : 'Local relief amounts are awaiting verification. These eligibility checks help you research the applicable rules before entering any amounts.'}</p>
+    <p class="description">Country-specific measures and eligibility checks. Source periods are shown where available. Verify historical or proposed rules and current limits before entering amounts.</p>
     <div class="grid savings-grid" id="savings-options" aria-live="polite"></div>
     <section class="panel directory"><h2>Check what you can claim</h2><p>Use the official links to check eligibility, limits and records for each measure. The salary calculator covers the items listed in its scope. For other deductions or credits, use the authority’s filing guidance or ask a local tax professional.</p><div class="actions"><a href="#advisors/${code}" class="text-link">Find a tax professional ${icon('arrow')}</a>${code === 'GB' ? ir35Link() : ''}</div></section>`;
 
@@ -187,9 +191,11 @@ function renderSavings(code) {
   function showOptions() {
     options.innerHTML = entries.filter(([audience]) =>
       employment.value === 'all' || audience === 'all' || audience === employment.value
-    ).map(([audience,title,details,url,label]) => `<article class="card savings-card">
+    ).map(([audience,title,details,url,label,limit,period]) => `<article class="card savings-card">
       <span class="savings-audience">${savingsAudiences[audience]}</span>
-      <h3>${title}</h3><p>${details}</p><div class="source-row">${ext(label || 'Official guidance',url)}</div>
+      <h3>${title}</h3>
+      ${limit ? `<dl class="savings-measure"><div><dt>Eligibility</dt><dd>${details}</dd></div><div><dt>Applicable limit or restriction</dt><dd>${limit}</dd></div><div><dt>Source period</dt><dd>${period}</dd></div></dl>` : `<p>${details}</p>`}
+      <div class="source-row">${ext(label || 'Official guidance',url)}</div>
     </article>`).join('');
   }
   employment.addEventListener('change', showOptions);

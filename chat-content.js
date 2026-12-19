@@ -27,8 +27,9 @@ function buildChatIndex(normalize) {
   }
   for (const country of countries) {
     const {code} = country;
-    for (const [audience, title, text] of savingsGuides[code] || []) {
-      add(title, text, 'savings/' + code, code, 'tax saving deduction ' + (savingsAudiences[audience] || ''));
+    for (const [audience, title, text, , sourceLabel, limit, period] of savingsGuides[code] || []) {
+      const details = limit ? text + '\nApplicable limit or restriction: ' + limit + '\nSource period: ' + period + ' (' + sourceLabel + ').' : text;
+      add(title, details, 'savings/' + code, code, 'tax saving deduction ' + (savingsAudiences[audience] || ''));
     }
     if (!savingsGuides[code]?.length) {
       add(country.name + ' tax savings checklist', savingsOptionsFor(country).map(([,title,details]) => title + '. ' + details).join('\n'),
