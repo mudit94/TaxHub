@@ -450,13 +450,13 @@ function calculateLocalTax(gross, expenses, deductions, credits, bands) {
 
 function renderLocalRateCalculator(code) {
   const country = byCode.get(code);
-  const currencyCodes = Intl.supportedValuesOf('currency');
+  const currencyCodes = [...new Set([...Intl.supportedValuesOf('currency'),country.currency])].sort();
   main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`) +
     `<div class="calc-layout"><section class="panel"><h2>Income details</h2>
       <p class="description">Local rates have not been verified in TaxHub yet. Enter the official rates, currency and eligible allowances for your tax year to calculate an estimate.</p>
       <form id="local-tax-form" class="calc-fields">
         ${calculatorCountryPicker(code)}
-        <label>Currency<select name="currency" required><option value="">Choose currency</option>${currencyCodes.map(currency => `<option>${currency}</option>`).join('')}</select></label>
+        <label>Currency<select name="currency" required>${currencyCodes.map(currency => `<option value="${currency}"${currency === country.currency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
         <label>Tax year<input name="taxYear" required maxlength="24" placeholder="e.g. 2026"></label>
         <label>Employment type<select name="employment"><option value="employee">Employee</option><option value="self">Self-employed / sole trader</option></select></label>
         <label>Income frequency<select name="frequency"><option value="annual">Annual</option><option value="monthly">Monthly</option></select></label>

@@ -68,6 +68,15 @@ test('local-rate calculator handles progressive and flat schedules and rejects i
   assert.equal(run('calculatorCountryPicker("BR").match(/<option /g).length'),run('countries.length'));
 });
 
+test('every country has a valid default currency and built-in models agree', () => {
+  assert.equal(run('countries.every(country => /^[A-Z]{3}$/.test(country.currency))'),true);
+  assert.equal(run('countries.length'),run('Object.keys(countryCurrencies).length'));
+  assert.equal(run('Object.entries(taxModels).every(([code,model]) => byCode.get(code).currency === model.currency)'),true);
+  assert.equal(run('byCode.get("MY").currency'),'MYR');
+  assert.equal(run('byCode.get("ZW").currency'),'ZWG');
+  assert.equal(run('byCode.get("BG").currency'),'EUR');
+});
+
 test('deadline export contains selected events, source links and folded UTF-8 lines', () => {
   const calendar = run('deadlineCalendarText("GB", deadlineModels.GB.entries.slice(0, 2))');
   assert.equal(calendar.match(/BEGIN:VEVENT/g).length, 2);

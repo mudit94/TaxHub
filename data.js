@@ -9,8 +9,36 @@ const groups = {
 const names = new Intl.DisplayNames(['en'], {type:'region'});
 const overrides = {US:'United States', GB:'United Kingdom', CZ:'Czechia', CD:'Democratic Republic of the Congo', CG:'Republic of the Congo', PS:'Palestine', VA:'Vatican City'};
 const aliases = {US:'usa america united states of america', GB:'uk great britain england scotland wales northern ireland', AE:'uae emirates dubai', CZ:'czech republic', KR:'republic of korea', TR:'turkey', CI:'ivory coast', NL:'holland', IN:'bharat', DE:'deutschland'};
+// Default local currencies, based on Unicode CLDR territory information and ISO 4217.
+// https://www.unicode.org/cldr/charts/49/supplemental/territory_information.html
+// https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+const countryCurrencies = {
+  DZ:'DZD', AO:'AOA', BJ:'XOF', BW:'BWP', BF:'XOF', BI:'BIF', CV:'CVE', CM:'XAF', CF:'XAF', TD:'XAF',
+  KM:'KMF', CG:'XAF', CD:'CDF', CI:'XOF', DJ:'DJF', EG:'EGP', GQ:'XAF', ER:'ERN', SZ:'SZL', ET:'ETB',
+  GA:'XAF', GM:'GMD', GH:'GHS', GN:'GNF', GW:'XOF', KE:'KES', LS:'LSL', LR:'LRD', LY:'LYD', MG:'MGA',
+  MW:'MWK', ML:'XOF', MR:'MRU', MU:'MUR', MA:'MAD', MZ:'MZN', NA:'NAD', NE:'XOF', NG:'NGN', RW:'RWF',
+  ST:'STN', SN:'XOF', SC:'SCR', SL:'SLE', SO:'SOS', ZA:'ZAR', SS:'SSP', SD:'SDG', TZ:'TZS', TG:'XOF',
+  TN:'TND', UG:'UGX', ZM:'ZMW', ZW:'ZWG', EH:'MAD',
+  AF:'AFN', AM:'AMD', AZ:'AZN', BH:'BHD', BD:'BDT', BT:'BTN', BN:'BND', KH:'KHR', CN:'CNY', CY:'EUR',
+  GE:'GEL', IN:'INR', ID:'IDR', IR:'IRR', IQ:'IQD', IL:'ILS', JP:'JPY', JO:'JOD', KZ:'KZT', KW:'KWD',
+  KG:'KGS', LA:'LAK', LB:'LBP', MY:'MYR', MV:'MVR', MN:'MNT', MM:'MMK', NP:'NPR', KP:'KPW', OM:'OMR',
+  PK:'PKR', PS:'ILS', PH:'PHP', QA:'QAR', SA:'SAR', SG:'SGD', KR:'KRW', LK:'LKR', SY:'SYP', TW:'TWD',
+  TJ:'TJS', TH:'THB', TL:'USD', TR:'TRY', TM:'TMT', AE:'AED', UZ:'UZS', VN:'VND', YE:'YER',
+  AL:'ALL', AD:'EUR', AT:'EUR', BY:'BYN', BE:'EUR', BA:'BAM', BG:'EUR', HR:'EUR', CZ:'CZK', DK:'DKK',
+  EE:'EUR', FI:'EUR', FR:'EUR', DE:'EUR', GR:'EUR', HU:'HUF', IS:'ISK', IE:'EUR', IT:'EUR', XK:'EUR',
+  LV:'EUR', LI:'CHF', LT:'EUR', LU:'EUR', MT:'EUR', MD:'MDL', MC:'EUR', ME:'EUR', NL:'EUR', MK:'MKD',
+  NO:'NOK', PL:'PLN', PT:'EUR', RO:'RON', RU:'RUB', SM:'EUR', RS:'RSD', SK:'EUR', SI:'EUR', ES:'EUR',
+  SE:'SEK', CH:'CHF', UA:'UAH', GB:'GBP', VA:'EUR',
+  AG:'XCD', BS:'BSD', BB:'BBD', BZ:'BZD', CA:'CAD', CR:'CRC', CU:'CUP', DM:'XCD', DO:'DOP', SV:'USD',
+  GD:'XCD', GT:'GTQ', HT:'HTG', HN:'HNL', JM:'JMD', MX:'MXN', NI:'NIO', PA:'PAB', KN:'XCD', LC:'XCD',
+  VC:'XCD', TT:'TTD', US:'USD',
+  AR:'ARS', BO:'BOB', BR:'BRL', CL:'CLP', CO:'COP', EC:'USD', GY:'GYD', PY:'PYG', PE:'PEN', SR:'SRD',
+  UY:'UYU', VE:'VES',
+  AU:'AUD', FJ:'FJD', KI:'AUD', MH:'USD', FM:'USD', NR:'AUD', NZ:'NZD', PW:'USD', PG:'PGK', WS:'WST',
+  SB:'SBD', TO:'TOP', TV:'AUD', VU:'VUV'
+};
 const countries = Object.entries(groups).flatMap(([region, codes]) => codes.split(' ').map(code => ({
-  code, region, name: overrides[code] || names.of(code), aliases: aliases[code] || ''
+  code, region, name: overrides[code] || names.of(code), aliases: aliases[code] || '', currency:countryCurrencies[code]
 }))).sort((a,b) => a.name.localeCompare(b.name));
 const featured = ['US','GB','CA','AU','IN','DE'];
 const taxIndex = 'https://taxsummaries.pwc.com/';
