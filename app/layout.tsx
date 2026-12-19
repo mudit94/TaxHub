@@ -15,7 +15,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#ffffff' };
 
-const initialTheme = `(() => {
+const initializeDocument = `(() => {
+  // Hosting may insert a newline around an HTML comment next to metadata.
+  // React expects the head's top-level nodes to match the generated markup.
+  for (const node of Array.from(document.head.childNodes)) {
+    if (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node.remove();
+  }
   let theme;
   try { theme = localStorage.getItem('taxhub-theme'); } catch {}
   if (theme !== 'light' && theme !== 'dark') {
@@ -29,7 +34,7 @@ const initialTheme = `(() => {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: initialTheme }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: initializeDocument }} /></head>
       <body>{children}</body>
     </html>
   );

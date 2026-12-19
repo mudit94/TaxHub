@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createServer} from 'node:net';
 import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
 
 test('local preview serves the app and assets without an API key', {timeout: 90000}, async t => {
   const listener = createServer();
@@ -37,6 +38,22 @@ test('local preview serves the app and assets without an API key', {timeout: 900
   assert.doesNotMatch(html, /taxhub-chat-api.*enabled/);
   assert.match(html, /id="main-navigation"/);
   assert.match(html, /id="chat-panel"/);
+
+  // Netlify inserts a line break and a hosting comment after the charset meta.
+  // The cleanup must run in the served document before React hydrates it.
+  const bootstrap = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('document.head.childNodes'));
+  assert.ok(bootstrap, 'document initialization script is present');
+  const meta = {nodeType: 1, content: '#ffffff'};
+  const comment = {nodeType: 8, textContent: 'Netlify hosting facts'};
+  const whitespace = {nodeType: 3, textContent: '\n  ', remove() { nodes.splice(nodes.indexOf(this),1); }};
+  const nodes = [meta, whitespace, comment];
+  const document = {head:{childNodes:nodes}, documentElement:{dataset:{}}, querySelector: () => meta};
+  runInNewContext(bootstrap,{document, Node:{TEXT_NODE:3}, localStorage:{getItem: () => 'dark'}});
+  assert.deepEqual(nodes,[meta, comment]);
+  assert.equal(document.documentElement.dataset.theme,'dark');
+  assert.equal(meta.content,'#121d31');
+
   const runtime = await fetch(base + '/taxhub-runtime.js');
   assert.equal(runtime.status, 200);
   assert.match(await runtime.text(), /function renderCalculator/);
