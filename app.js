@@ -255,7 +255,7 @@ function render() {
   try { initialQuery = decodeURIComponent(parameter || ''); } catch { /* Malformed deep link. */ }
   const country = byCode.get(code);
   const planningRoutes = ['planning','filing','deadlines','scenarios','moving','quotes','ir35'];
-  const route = [...planningRoutes,'advisors','saved','calculator','savings','glossary','dashboard','comparison'].includes(view) || (view === 'country' && country) ? view : 'explore';
+  const route = [...planningRoutes,'advisors','saved','calculator','savings','glossary','dashboard','comparison','salary-comparator'].includes(view) || (view === 'country' && country) ? view : 'explore';
   window.taxHubView = {
     route,
     navigation: route === 'country' ? 'explore' : planningRoutes.includes(route) ? 'planning' : route,
@@ -275,6 +275,7 @@ function render() {
   else if (route === 'saved') renderSaved();
   else if (route === 'dashboard') renderDashboard();
   else if (route === 'comparison') renderCountryComparison(code);
+  else if (route === 'salary-comparator') renderSalaryComparator(code);
   else if (route === 'country') renderCountry(country);
   else if (route === 'advisors') renderAdvisors(country,initialQuery);
   else renderExplore();

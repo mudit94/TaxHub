@@ -25,6 +25,7 @@ function planningTools(selected) {
     ['Tax deadline calendar', 'Review published filing and payment dates, or add dates confirmed through the local authority.', 'deadlines/' + selected, 'See deadlines', 'calendar'],
     ['Tax balance estimate', 'Enter tax already paid to estimate what you may still owe or have overpaid.', 'calculator/' + selected, 'Open calculator', 'calculator'],
     ['Compare tax scenarios', 'Save estimates from the calculator and compare the impact of different salaries or tax-saving choices.', 'scenarios', 'Compare scenarios', 'calculator'],
+    ['Salary and relocation comparator', 'Compare job offers, take-home pay, living expenses, moving costs and savings in a common currency.', 'salary-comparator/' + selected, 'Compare offers', 'calculator'],
     ['Moving abroad checklist', 'Review tax residence, income from overseas, and double taxation before or after a move.', 'moving/' + selected, 'Plan a move', 'globe'],
     ['Compare accountant quotes', 'Record quotes you’ve received and compare fees, what’s included, and turnaround time.', 'quotes', 'Compare quotes', 'briefcase']
   ];

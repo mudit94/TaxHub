@@ -1,0 +1,111 @@
+function salaryChartEscape(value) {
+  return String(value ?? '').replace(/[&<>"']/g,character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+}
+
+function salaryChartMoney(value,currency) {
+  if (!Number.isFinite(value)) return 'Unavailable';
+  return new Intl.NumberFormat('en',{style:'currency',currency,currencyDisplay:'code',maximumFractionDigits:2}).format(value);
+}
+
+function salaryChartAmount(value,currency) {
+  return `<span data-no-translate>${salaryChartEscape(salaryChartMoney(value,currency))}</span>`;
+}
+
+function salaryChartDifference(value,currency) {
+  if (!Number.isFinite(value)) return 'Unavailable';
+  return `<span class="${value > 0 ? 'salary-positive' : value < 0 ? 'salary-negative' : ''}" data-no-translate>${value > 0 ? '+' : ''}${salaryChartEscape(salaryChartMoney(value,currency))}</span>`;
+}
+
+function salaryResultRows(result,baseCurrency) {
+  const {salary,relocation} = result;
+  const native = salary.currency || result.country.currency;
+  const row = (title,nativeValue,baseValue) => `<div><dt>${title}</dt><dd>${salaryChartAmount(nativeValue,native)}${native !== baseCurrency ? `<small>${salaryChartAmount(baseValue,baseCurrency)}</small>` : ''}</dd></div>`;
+  const ratio = relocation.exchangeRate;
+  const converted = value => Number.isFinite(value) ? value * ratio : null;
+  return [row('Annual gross income',salary.grossAnnual,converted(salary.grossAnnual)),
+    row('Annual income tax',salary.incomeTax,converted(salary.incomeTax)),
+    row('Annual modeled social contributions',salary.contribution,converted(salary.contribution)),
+    ...(salary.annualExpenses > 0 ? [row('Annual business costs',salary.annualExpenses,converted(salary.annualExpenses))] : []),
+    ...(salary.pension > 0 ? [row('Annual pension contributions',salary.pension,converted(salary.pension))] : []),
+    ...(salary.otherPayrollDeductions > 0 ? [row('Other annual payroll deductions',salary.otherPayrollDeductions,converted(salary.otherPayrollDeductions))] : []),
+    row('Monthly take-home income',relocation.takeHomeMonthly,relocation.baseTakeHomeMonthly),
+    row('Total monthly living expenses',relocation.monthlyExpenses,relocation.baseMonthlyExpenses),
+    row('Monthly disposable income',relocation.monthlyDisposable,relocation.baseMonthlyDisposable),
+    row('Annual disposable income',relocation.annualDisposable,relocation.baseAnnualDisposable),
+    row('One-time relocation costs',relocation.oneTimeCost,relocation.baseOneTimeCost),
+    row('First-year disposable income after moving costs',relocation.annualDisposable-relocation.oneTimeCost,relocation.baseAnnualDisposable-relocation.baseOneTimeCost)].join('');
+}
+
+function salaryCostMarkup(result,baseCurrency) {
+  if (!result.expenses) return '';
+  const currency = result.relocation.currency;
+  return `<details class="salary-sensitivity"><summary>Monthly living expense breakdown</summary><dl class="salary-result-metrics">${salaryExpenseCategories.map(([key,label]) => {
+    const value = result.expenses[key] || 0;
+    return `<div><dt>${label}</dt><dd>${salaryChartAmount(value,currency)}${currency !== baseCurrency ? `<small>${salaryChartAmount(value*result.relocation.exchangeRate,baseCurrency)}</small>` : ''}</dd></div>`;
+  }).join('')}</dl></details>`;
+}
+
+function salaryDecisionMarkup(result,baseCurrency) {
+  const decision = result.decision;
+  if (!decision) return '';
+  const currency = result.relocation.currency;
+  const payback = Number.isFinite(decision.paybackMonths) ? `${new Intl.NumberFormat('en',{maximumFractionDigits:1}).format(decision.paybackMonths)} months` : 'Not recovered through higher monthly disposable income';
+  const comparison = decision.monthlyDifference > 0 ? 'Higher monthly disposable income' : decision.monthlyDifference < 0 ? 'Lower monthly disposable income' : 'Same monthly disposable income';
+  return `<section class="salary-decision"><h4>Compared with your current job</h4><p class="salary-decision-summary">${comparison}</p><dl class="salary-result-metrics">
+    <div><dt>Monthly difference</dt><dd>${salaryChartDifference(decision.monthlyDifference,baseCurrency)}</dd></div>
+    <div><dt>Annual difference</dt><dd>${salaryChartDifference(decision.annualDifference,baseCurrency)}</dd></div>
+    <div><dt>First-year difference after moving costs</dt><dd>${salaryChartDifference(decision.firstYearDifference,baseCurrency)}</dd></div>
+    <div><dt>Relocation payback period</dt><dd>${payback}</dd></div>
+    <div><dt>Break-even monthly take-home</dt><dd>${salaryChartAmount(decision.breakEvenTakeHomeMonthly,currency)}</dd></div>
+    <div><dt>Estimated break-even annual gross pay</dt><dd>${salaryChartAmount(Number.isFinite(decision.breakEvenGrossMonthly) ? decision.breakEvenGrossMonthly * 12 : null,currency)}</dd></div>
+    </dl><p class="description">Break-even estimates the income needed to maintain your current monthly disposable income, excluding one-time costs.${result.salary.mode === 'manual' ? ' A gross salary target and gross salary sensitivity require a modeled tax estimate.' : ''}</p></section>`;
+}
+
+function salarySensitivityMarkup(result,baseCurrency) {
+  if (!result.sensitivity?.length) return '';
+  const labels = {rent:'Rent',salary:'Gross salary',exchangeRate:'Exchange rate'};
+  const maxDifference = Math.max(1,...result.sensitivity.filter(row => Number.isFinite(row.monthlyDifference)).map(row => Math.abs(row.monthlyDifference)));
+  return `<details class="salary-sensitivity"><summary>What if costs or salary change?</summary><p class="description">Each scenario changes one assumption and shows the resulting difference from your current job.</p>
+    <div class="salary-table-scroll" tabindex="0" aria-label="Sensitivity analysis comparison"><table class="salary-sensitivity-table"><thead><tr><th scope="col">Assumption</th><th scope="col">Change</th><th scope="col">Monthly difference</th><th scope="col">Annual difference</th></tr></thead><tbody>${result.sensitivity.map(row => {
+      const share = Number.isFinite(row.monthlyDifference) ? Math.abs(row.monthlyDifference) / maxDifference * 50 : 0;
+      const position = row.monthlyDifference < 0 ? 50 - share : 50;
+      return `<tr><th scope="row">${labels[row.factor] || salaryChartEscape(row.factor)}</th><td data-no-translate>${row.change > 0 ? '+' : ''}${salaryChartEscape(row.change)}%</td><td>${salaryChartDifference(row.monthlyDifference,baseCurrency)}<div class="salary-sensitivity-track" aria-hidden="true"><span class="${row.monthlyDifference < 0 ? 'is-negative' : ''}" style="left:${position}%;width:${share}%"></span></div></td><td>${salaryChartDifference(row.annualDifference,baseCurrency)}</td></tr>`;
+    }).join('')}</tbody></table></div></details>`;
+}
+
+function salaryChartLocation(result) {
+  return `${result.city ? `<span data-no-translate>${salaryChartEscape(result.city)}</span> · ` : ''}${salaryChartEscape(result.country.name)}`;
+}
+
+function renderSalaryComparatorResults(results,baseCurrency) {
+  const valid = results.filter(result => result.salary?.available && result.relocation);
+  const maximum = Math.max(1,...valid.flatMap(({relocation}) => [relocation.baseTakeHomeMonthly,relocation.baseMonthlyExpenses,Math.abs(relocation.baseMonthlyDisposable)]));
+  const metrics = [['Monthly take-home income','baseTakeHomeMonthly','salary-chart-income'],['Monthly living expenses','baseMonthlyExpenses','salary-chart-cost'],['Monthly disposable income','baseMonthlyDisposable','salary-chart-disposable']];
+  const chart = valid.length ? `<section class="panel salary-comparison-chart"><div class="salary-result-head"><div><h3 data-chart-title>Monthly income and spending</h3><p class="description">All amounts converted to the comparison currency using your exchange rates.</p></div><div class="salary-chart-controls"><label>View<select aria-label="Chart income period" data-chart-period><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label><span class="salary-currency-chip" data-no-translate>${salaryChartEscape(baseCurrency)}</span></div></div>
+    <div class="salary-chart-legend" aria-hidden="true">${metrics.map(([label,,className]) => `<span><i class="${className}"></i><span data-chart-label="${label}">${label}</span></span>`).join('')}</div>
+    ${valid.map(result => `<div class="salary-chart-group"><div class="salary-chart-label"><strong>${salaryChartEscape(result.label)}</strong><small>${salaryChartLocation(result)}</small></div><div class="salary-chart-series">${metrics.map(([label,key,className]) => {
+      const value = result.relocation[key];
+      const barWidth = Math.abs(value) / maximum * 100;
+      return `<div class="salary-chart-row"><div class="salary-chart-bar-label"><span data-chart-label="${label}">${label}</span><span data-chart-value="${value}" data-no-translate>${salaryChartEscape(salaryChartMoney(value,baseCurrency))}</span></div><div class="salary-chart-track" aria-hidden="true"><span class="${className}${value < 0 ? ' is-negative' : ''}" style="width:${barWidth}%"></span></div></div>`;
+    }).join('')}</div></div>`).join('')}</section>` : '';
+  return `<h2>Your salary comparison</h2>${chart}<div class="salary-result-cards">${results.map(result => {
+    const {salary,relocation} = result;
+    const available = salary?.available && relocation;
+    const mode = salary?.mode === 'manual' || salary?.mode === 'manual-net' ? 'Manual take-home estimate' : salary?.mode === 'manual-tax' ? 'User-entered tax estimate' : 'Modeled estimate';
+    return `<article class="panel salary-result-card"><div class="salary-result-head"><div><h3>${salaryChartEscape(result.label)}</h3><p class="description">${salaryChartLocation(result)}</p></div>${available ? `<span class="salary-currency-chip" data-no-translate>${salaryChartEscape(salary.currency)}</span>` : ''}</div>
+      ${available ? `<div class="salary-disposable-summary"><span>Monthly disposable income</span><strong class="${relocation.baseMonthlyDisposable < 0 ? 'salary-negative' : 'salary-positive'}">${salaryChartAmount(relocation.baseMonthlyDisposable,baseCurrency)}</strong><small>After estimated take-home deductions and living expenses</small></div><p class="description">${mode}</p><dl class="salary-result-metrics">${salaryResultRows(result,baseCurrency)}</dl>${salaryCostMarkup(result,baseCurrency)}${salaryDecisionMarkup(result,baseCurrency)}${salarySensitivityMarkup(result,baseCurrency)}${salary.sourceInfo ? taxSourceMarkup(salary.sourceInfo) : ''}<p class="description">${salaryChartEscape(salary.scope || '')}</p>${salary.sources?.length ? `<div class="actions salary-source-links">${salary.sources.slice(0,3).map(source => ext(...source)).join('')}</div>` : ''}` : `<p>${salaryChartEscape(salary?.reason || 'Enter a supported salary estimate or provide your monthly take-home income manually.')}</p>`}
+      </article>`;
+  }).join('')}</div>`;
+}
+
+function mountSalaryComparatorCharts(container,results,baseCurrency) {
+  const chart = container.querySelector('.salary-comparison-chart');
+  const period = chart?.querySelector('[data-chart-period]');
+  if (!period) return;
+  period.addEventListener('change',() => {
+    const annual = period.value === 'annual';
+    chart.querySelector('[data-chart-title]').textContent = annual ? 'Annual income and spending' : 'Monthly income and spending';
+    chart.querySelectorAll('[data-chart-label]').forEach(label => { label.textContent = annual ? label.dataset.chartLabel.replace('Monthly','Annual') : label.dataset.chartLabel; });
+    chart.querySelectorAll('[data-chart-value]').forEach(value => { value.textContent = salaryChartMoney(Number(value.dataset.chartValue)*(annual ? 12 : 1),baseCurrency); });
+  });
+}

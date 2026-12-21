@@ -49,9 +49,9 @@
 .dashboard-tool-grid a{display:flex;align-items:center;gap:11px;border:1px solid var(--line);border-radius:10px;padding:14px}
 .dashboard-tool-grid a>span{display:grid;place-items:center;width:40px;height:40px;flex:none;background:#e9f0ff;color:#275be5;border-radius:10px}
 [data-theme=dark] .dashboard-tool-grid a>span{background:var(--well);color:var(--blue)}
-@media(min-width:1081px) and (max-width:1390px){
+@media(min-width:1081px) and (max-width:1520px){
   .refreshed-header .header-inner{display:grid;grid-template-columns:1fr auto;padding-top:6px;gap:2px 12px}
-  .refreshed-header #main-navigation{grid-row:2;grid-column:1/-1;justify-content:center;margin:0 0 7px}
+  .refreshed-header #main-navigation{grid-row:2;grid-column:1/-1;justify-content:center;flex-wrap:wrap;margin:0 0 7px}
   .refreshed-header .header-actions{grid-row:1;grid-column:2}
 }
 @media(max-width:1080px){

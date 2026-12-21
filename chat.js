@@ -6,6 +6,7 @@
   const input = form.querySelector('input');
   const suggestions = ['What can I do on TaxHub?', 'What is the current financial year?', 'What records do I need to file?', 'Estimate my take-home pay'];
   const topics = [
+    [/\b(salary comparator|salary comparison|job offers?|compare salaries|cost of living|break even salary|relocation payback)\b/, 'salary-comparator', 'Salary and relocation comparator', 'Compare take-home pay, living costs and one-time relocation expenses for your current job and multiple offers in a common currency.'],
     [/\b(compare quotes|accountant quotes?|accountant fees|tax preparer fees|saved quotes)\b|^quotes?$/, 'quotes', 'Compare accountant quotes', 'Record quotes and compare fees, services and turnaround times.'],
     [/\b(accountants?|ca|cpa|advis[oe]rs?|professional|preparer)\b/, 'advisors', 'Find a CA', 'Choose a country to browse contacts and professional directories.'],
     [/\b(tax deadlines?|filing deadlines?|payment deadlines?|tax calendar|self assessment deadlines?)\b|\b(tax|return|filing|assessment)\b.*\b(due|calendar|deadlines?|dates?)\b|^deadlines?$/, 'deadlines', 'Deadline calendar', 'Choose your filing situation to see relevant payment and filing dates.', deadlineModels],
@@ -257,7 +258,7 @@
         return message((country ? label+' isn’t available for '+country.name+'. ' : '')+'Which country should I use?', country ? [source] : [],
           Object.keys(models).map(key => byCode.get(key)?.name).filter(Boolean));
       }
-      const scoped = code && (models || ['moving','quotes','advisors','planning'].includes(path));
+      const scoped = code && (models || ['moving','quotes','advisors','planning','salary-comparator'].includes(path));
       return message(description, [[label+(scoped ? ' · '+country.name : ''),path+(scoped ? '/'+code : '')]]);
     }
     const countryOnly = match && /^(?:(?:what about|how about|and|in|the) )*$/.test(q.slice(0, q.indexOf(match[0]))) &&

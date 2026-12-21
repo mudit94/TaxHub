@@ -92,7 +92,7 @@ function comparisonCountryPicker(name,code) {
 function renderCountryComparison(code) {
   const first = byCode.get(code)?.code || 'GB';
   const second = first === 'US' ? 'GB' : 'US';
-  main.innerHTML = heading('Compare countries','Compare annual tax, remaining income and reliefs using each country’s local currency.') +
+  main.innerHTML = heading('Compare countries','Compare annual tax, remaining income and reliefs using each country’s local currency.',salaryComparatorLink(code)) +
     `<form id="country-comparison-form" class="comparison-form"><label class="comparison-employment">Employment type<select name="employment"><option value="employee">Employee</option><option value="self">Self-employed / sole trader</option></select></label>
       <div class="comparison-columns">${[['left',first],['right',second]].map(([side,selected]) => `<section class="panel comparison-input" aria-label="${side === 'left' ? 'First' : 'Second'} country">
         ${comparisonCountryPicker(side,selected)}<label>Annual gross income (<span data-currency="${side}"></span>)<input type="number" name="${side}Gross" required min="0" max="100000000000000" step="any" inputmode="decimal" placeholder="Enter local amount"></label>

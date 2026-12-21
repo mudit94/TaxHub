@@ -101,6 +101,7 @@ function renderDashboard() {
     </div>
     <section class="panel dashboard-tools"><h2>Continue planning</h2><div class="dashboard-tool-grid">
       <a href="#comparison"><span>${icon('globe')}</span><div><strong>Compare countries</strong><small>Review tax schedules side by side.</small></div>${icon('arrow')}</a>
+      <a href="#salary-comparator"><span>${icon('briefcase')}</span><div><strong>Compare job offers</strong><small>Estimate disposable income before and after relocation.</small></div>${icon('arrow')}</a>
       <a href="#savings"><span>${icon('calculator')}</span><div><strong>Tax savings</strong><small>Find local deductions and allowances.</small></div>${icon('arrow')}</a>
       <a href="#deadlines"><span>${icon('calendar')}</span><div><strong>Tax deadlines</strong><small>Check filing and payment dates.</small></div>${icon('arrow')}</a>
       <a href="#advisors"><span>${icon('briefcase')}</span><div><strong>Find an accountant</strong><small>Contact professionals in your country.</small></div>${icon('arrow')}</a>

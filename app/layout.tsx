@@ -10,6 +10,7 @@ import '../chat.css';
 import '../navigation-ui.css';
 import '../homepage.css';
 import '../comparison.css';
+import '../salary-comparator.css';
 import '../feature-discovery.css';
 
 export const metadata: Metadata = {

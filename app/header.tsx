@@ -5,12 +5,13 @@ import { Icon, type IconName } from './ui-icon';
 import { languageOptions, setLocale, useLocale, type Locale } from './locale';
 
 type Theme = 'light' | 'dark';
-const links: { route: 'explore' | 'dashboard' | 'calculator' | 'savings' | 'comparison' | 'planning' | 'glossary' | 'saved' | 'advisors'; icon?: IconName }[] = [
+const links: { route: 'explore' | 'dashboard' | 'calculator' | 'savings' | 'comparison' | 'salary-comparator' | 'planning' | 'glossary' | 'saved' | 'advisors'; icon?: IconName }[] = [
   { route: 'dashboard', icon: 'bookmark' },
   { route: 'explore', icon: 'globe' },
   { route: 'calculator', icon: 'calculator' },
   { route: 'savings' },
   { route: 'comparison' },
+  { route: 'salary-comparator' },
   { route: 'planning' },
   { route: 'glossary' },
   { route: 'saved', icon: 'bookmark' },
