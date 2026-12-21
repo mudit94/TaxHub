@@ -1,6 +1,17 @@
 const salaryOfferLimit = 6;
 const salaryCurrencies = [...new Set(countries.map(country => country.currency))].sort();
 const salaryRateCache = new Map();
+let salaryOpenRatesRequest;
+let salaryOpenRatesExpires = 0;
+
+function salaryOpenRates() {
+  if (salaryOpenRatesRequest && Date.now() < salaryOpenRatesExpires) return salaryOpenRatesRequest;
+  salaryOpenRatesExpires = Date.now() + 300000;
+  salaryOpenRatesRequest = fetch('/api/exchange-rates',{signal:AbortSignal.timeout(10000)})
+    .then(response => response.ok ? response.json() : null)
+    .catch(() => null);
+  return salaryOpenRatesRequest;
+}
 
 function salaryComparatorLink(code) {
   return `<a class="secondary" href="#salary-comparator${byCode.has(code) ? '/' + code : ''}">${icon('calculator')} Compare job offers</a>`;
@@ -67,7 +78,7 @@ function renderSalaryComparator(code) {
     <form class="salary-comparator-form" id="salary-comparator-form">
       <section class="panel salary-settings"><label>Comparison currency<select name="baseCurrency">${salaryCurrencies.map(currency => `<option value="${currency}"${currency === initialCurrency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
         <label>Sensitivity change (%)<input name="sensitivity" type="number" min="1" max="50" step="1" value="10" required><small>Test changes to salary, rent and exchange rates.</small></label>
-        <div><button type="button" class="secondary" id="salary-fetch-rates">Get reference exchange rates</button><p class="description">Automatic rates use <a class="text-link" href="https://openexchangerates.org/" target="_blank" rel="noopener noreferrer">Open Exchange Rates</a> when available, with <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a> as a fallback. You can also check Google Finance and enter a rate manually.</p></div>
+        <div><button type="button" class="secondary" id="salary-fetch-rates">Refresh reference exchange rates</button><p class="description">Rates populate when you select a country or comparison currency. Powered by <a class="text-link" href="https://openexchangerates.org/" target="_blank" rel="noopener noreferrer">Open Exchange Rates</a>, with <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a> as a fallback. You can also check Google Finance and enter a rate manually.</p></div>
       </section>
       <div class="salary-offers" id="salary-offers">${salaryOfferMarkup(0,initialCode)}${salaryOfferMarkup(1,initialCode)}</div>
       <div class="salary-form-actions"><button type="button" class="secondary" id="salary-add-offer">+ Add another offer</button><button type="submit" class="primary">${icon('calculator')} Compare job offers</button><p class="description" role="status" id="salary-form-status"></p></div>
@@ -85,12 +96,13 @@ function renderSalaryComparator(code) {
   const field = (card,name) => card.querySelector(`[name="${name}"]`);
   const number = (card,name) => Number(field(card,name)?.value || 0);
   const costStates = new WeakMap();
+  const rateRequests = new WeakMap();
   const toggle = (card,key,visible) => card.querySelectorAll(`[data-salary-field="${key}"]`).forEach(wrapper => {
     wrapper.hidden = !visible;
     wrapper.querySelectorAll('input,select').forEach(input => { input.disabled = !visible; });
   });
 
-  function refreshCard(card,resetRate = false) {
+  function refreshCard(card) {
     const country = byCode.get(field(card,'code').value);
     const cityOptions = card.querySelector('[data-city-options]');
     if (cityOptions.dataset.country !== country.code) {
@@ -138,11 +150,14 @@ function renderSalaryComparator(code) {
     taxNote.textContent = contract ? `${contract.input} ${contract.scope}` : note;
     const rate = field(card,'exchangeRate');
     const pair = `${country.currency}/${base}`;
-    if (resetRate || rate.dataset.pair !== pair) {
+    if (rate.dataset.pair !== pair) {
       const matching = offerCards().find(other => other !== card && field(other,'exchangeRate').dataset.pair === pair && field(other,'exchangeRate').value);
       rate.value = country.currency === base ? '1' : matching ? field(matching,'exchangeRate').value : '';
       rate.dataset.pair = pair;
-      card.querySelector('[data-exchange-status]').textContent = '';
+      rateRequests.delete(rate);
+      delete rate.dataset.manualRate;
+      if (matching && field(matching,'exchangeRate').dataset.manualRate) rate.dataset.manualRate = 'true';
+      card.querySelector('[data-exchange-status]').textContent = matching ? matching.querySelector('[data-exchange-status]').textContent : '';
     }
     rate.readOnly = country.currency === base;
     card.querySelector('[data-exchange-help]').textContent = `How many ${base} equal 1 ${country.currency}?`;
@@ -246,19 +261,21 @@ function renderSalaryComparator(code) {
     }
   }
 
-  async function fetchReferenceRates() {
+  async function fetchReferenceRates(force = false) {
     const base = form.elements.baseCurrency.value;
-    getRates.disabled = true;
-    status.textContent = 'Fetching reference exchange rates…';
-    const cards = offerCards();
-    const pairs = [...new Set(cards.map(card => byCode.get(field(card,'code').value).currency).filter(currency => currency !== base))];
-    let openRates = null;
-    if (pairs.length) {
-      try {
-        const response = await fetch('/api/exchange-rates',{signal:AbortSignal.timeout(10000)});
-        if (response.ok) openRates = await response.json();
-      } catch { /* Frankfurter remains available. */ }
+    const cards = offerCards().filter(card => {
+      const rate = field(card,'exchangeRate');
+      return !rate.readOnly && (force || (!rate.value && !rate.dataset.manualRate && !rateRequests.has(rate)));
+    });
+    if (!cards.length) return;
+    const request = {};
+    for (const card of cards) {
+      rateRequests.set(field(card,'exchangeRate'),request);
+      card.querySelector('[data-exchange-status]').textContent = 'Fetching reference rate…';
     }
+    getRates.disabled = true;
+    const pairs = [...new Set(cards.map(card => byCode.get(field(card,'code').value).currency))];
+    const openRates = await salaryOpenRates();
     const rates = await Promise.all(pairs.map(async currency => {
       const key = `${currency}/${base}`;
       const quote = openRates?.rates?.[base] / openRates?.rates?.[currency];
@@ -277,20 +294,24 @@ function renderSalaryComparator(code) {
       } catch { return [currency,null]; }
     }));
     if (!form.isConnected) return;
-    getRates.disabled = false;
-    if (form.elements.baseCurrency.value !== base) { status.textContent = 'Comparison currency changed. Fetch rates again.'; return; }
     const byCurrency = new Map(rates);
+    let updated = false;
     for (const card of cards.filter(card => card.isConnected)) {
+      const rate = field(card,'exchangeRate');
+      if (rateRequests.get(rate) !== request) continue;
+      rateRequests.delete(rate);
       const currency = byCode.get(field(card,'code').value).currency;
-      if (currency === base) continue;
+      if (rate.dataset.pair !== `${currency}/${base}` || currency === base) continue;
       const data = byCurrency.get(currency);
       if (data) {
-        field(card,'exchangeRate').value = String(data.rate);
+        rate.value = String(data.rate);
+        delete rate.dataset.manualRate;
         card.querySelector('[data-exchange-status]').textContent = `${data.source || 'Frankfurter'} reference rate · ${data.date}.`;
+        updated = true;
       } else card.querySelector('[data-exchange-status]').textContent = 'Reference rate unavailable. Enter your own rate.';
     }
-    status.textContent = rates.some(([,value]) => !value) ? 'Some reference rates were unavailable. Enter rates manually where needed.' : 'Reference rates updated.';
-    invalidateResults();
+    getRates.disabled = offerCards().some(card => rateRequests.has(field(card,'exchangeRate')));
+    if (updated) invalidateResults();
   }
 
   addOffer.addEventListener('click',() => {
@@ -299,6 +320,7 @@ function renderSalaryComparator(code) {
     const code = field(offers.firstElementChild,'code').value;
     offers.insertAdjacentHTML('beforeend',salaryOfferMarkup(index,code));
     updateCards();
+    fetchReferenceRates();
     invalidateResults();
     field(offers.lastElementChild,'code').focus();
   });
@@ -325,13 +347,17 @@ function renderSalaryComparator(code) {
       card.querySelector('[data-apply-costs]').textContent = 'Restore public estimates';
     }
     if (card) refreshCard(card);
-    else if (event.target === form.elements.baseCurrency) offerCards().forEach(item => refreshCard(item,true));
+    else if (event.target === form.elements.baseCurrency) offerCards().forEach(item => refreshCard(item));
     if (card && event.target.name === 'exchangeRate') {
       const pair = event.target.dataset.pair;
       for (const matching of offerCards().filter(item => field(item,'exchangeRate').dataset.pair === pair)) {
-        field(matching,'exchangeRate').value = event.target.value;
+        const rate = field(matching,'exchangeRate');
+        rate.value = event.target.value;
+        rate.dataset.manualRate = 'true';
+        rateRequests.delete(rate);
         matching.querySelector('[data-exchange-status]').textContent = 'Manually entered rate.';
       }
+      getRates.disabled = offerCards().some(item => rateRequests.has(field(item,'exchangeRate')));
     }
     status.textContent = '';
     invalidateResults();
@@ -339,8 +365,13 @@ function renderSalaryComparator(code) {
   form.addEventListener('change',event => {
     const card = event.target.closest('.salary-offer');
     if (card && ['code','city','costMembers','costBedrooms'].includes(event.target.name)) applyLivingCosts(card);
+    if (event.target === form.elements.baseCurrency || (card && event.target.name === 'code')) {
+      if (card) refreshCard(card);
+      else offerCards().forEach(item => refreshCard(item));
+      fetchReferenceRates();
+    }
   });
-  getRates.addEventListener('click',fetchReferenceRates);
+  getRates.addEventListener('click',() => fetchReferenceRates(true));
   form.addEventListener('submit',event => {
     event.preventDefault();
     const comparisons = [];
