@@ -39,9 +39,10 @@ function salaryResultRows(result,baseCurrency) {
 function salaryCostMarkup(result,baseCurrency) {
   if (!result.expenses) return '';
   const currency = result.relocation.currency;
-  return `<details class="salary-sensitivity"><summary>Monthly living expense breakdown</summary><dl class="salary-result-metrics">${salaryExpenseCategories.map(([key,label]) => {
+  const benchmark = result.costEstimate && result.autoExpenseFields?.length ? `<p class="description">Public benchmark: ${salaryChartEscape(result.costEstimate.location)} · ${salaryChartEscape(result.costEstimate.period)}. Fields with public estimates are identified below.</p>` : '';
+  return `<details class="salary-sensitivity"><summary>Monthly living expense breakdown</summary>${benchmark}<dl class="salary-result-metrics">${salaryExpenseCategories.map(([key,label]) => {
     const value = result.expenses[key] || 0;
-    return `<div><dt>${label}</dt><dd>${salaryChartAmount(value,currency)}${currency !== baseCurrency ? `<small>${salaryChartAmount(value*result.relocation.exchangeRate,baseCurrency)}</small>` : ''}</dd></div>`;
+    return `<div><dt>${label}${result.autoExpenseFields?.includes(key) ? '<small class="description">Public estimate</small>' : ''}</dt><dd>${salaryChartAmount(value,currency)}${currency !== baseCurrency ? `<small>${salaryChartAmount(value*result.relocation.exchangeRate,baseCurrency)}</small>` : ''}</dd></div>`;
   }).join('')}</dl></details>`;
 }
 

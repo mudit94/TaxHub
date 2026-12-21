@@ -16,7 +16,7 @@ function salaryOfferMarkup(index,code) {
     <div class="salary-offer-head"><div><span class="salary-offer-kicker">${isCurrent ? 'Baseline' : 'Potential move'}</span><h2 id="salary-offer-heading-${index}">${isCurrent ? 'Current job' : 'Offer ' + index}</h2></div>${isCurrent ? '' : '<button class="secondary" type="button" data-remove-offer>Remove offer</button>'}</div>
     <div class="salary-fields">
       <label>Country<select name="code">${planningCountryOptions(code)}</select></label>
-      <label>City or location<input name="city" maxlength="80" placeholder="e.g. London or Manchester" autocomplete="off"></label>
+      <label>City or location<input name="city" maxlength="80" placeholder="Type or select a city" autocomplete="off" list="salary-cities-${index}"><datalist id="salary-cities-${index}" data-city-options></datalist></label>
       <label>Income currency<output class="salary-currency" data-currency></output></label>
       <label>Employment type<select name="employment"><option value="employee">Employee / permanent</option><option value="self">Self-employed / sole trader</option>${ukContractOptions()}</select></label>
       <label>Salary frequency<select name="frequency"><option value="annual">Annual</option><option value="monthly">Monthly</option></select></label>
@@ -25,7 +25,7 @@ function salaryOfferMarkup(index,code) {
       <div class="salary-wide salary-annual-preview"><span>Annual gross income</span><output data-annual-preview></output></div>
       <label>Take-home calculation<select name="mode"><option value="automatic">Estimate using TaxHub tax rules</option><option value="manual">Enter expected take-home pay</option></select></label>
       <label data-salary-field="manual" hidden>Expected take-home pay<input name="manualTakeHome" type="number" min="0" step="any" disabled><small>Use the same frequency and unit as gross income, after tax, payroll deductions and any self-employment costs.</small></label>
-      <label data-salary-field="exchange">Exchange rate to comparison currency<input name="exchangeRate" type="number" min="0.0000000001" max="10000000000" step="any" required><small data-exchange-help></small><span class="description" data-exchange-status role="status"></span></label>
+      <label data-salary-field="exchange">Exchange rate to comparison currency<input name="exchangeRate" type="number" min="0.0000000001" max="10000000000" step="any" required><small data-exchange-help></small><span class="description" data-exchange-status role="status"></span><a class="text-link" data-google-rate target="_blank" rel="noopener noreferrer" hidden>View current Google Finance rate ↗</a></label>
     </div>
     <details class="salary-subsection" data-tax-settings open><summary>Tax and payroll assumptions</summary><div class="salary-fields">
       <div class="salary-wide salary-tax-note" data-tax-note></div>
@@ -46,7 +46,11 @@ function salaryOfferMarkup(index,code) {
       ${salaryNumberField('otherPayrollDeductions','Other annual deductions from pay','Include known payroll deductions excluded from the tax model, such as local taxes, pension or social insurance. Do not duplicate modeled deductions.')}
     </div></details>
     <details class="salary-subsection" open><summary>Monthly living expenses <span data-expense-total></span></summary><p class="description" data-expense-help>Enter expected household or personal costs in the selected currency. Use the same basis for every offer.</p>
-      <div class="salary-expense-grid">${salaryExpenseCategories.map(([key,label]) => salaryNumberField('expense-' + key,label)).join('')}</div>
+      <div class="salary-cost-assistant"><div class="salary-fields"><label data-cost-household>Household profile<select name="costMembers"><option value="1">1 adult</option><option value="2">2 adults</option><option value="3">2 adults and 1 child</option><option value="4">2 adults and 2 children</option></select></label>
+      <label data-cost-bedrooms>Rental property size<select name="costBedrooms"><option value="1">1 bedroom</option><option value="2">2 bedrooms</option><option value="3">3 bedrooms</option><option value="4">4+ bedrooms</option></select></label></div>
+      <div class="salary-cost-actions"><button type="button" class="secondary" data-apply-costs>Apply public estimates</button><span class="description" data-cost-state role="status">Select a city to auto-fill available expenses.</span></div>
+      <div class="salary-cost-details" data-cost-details hidden><strong data-cost-location></strong><p class="description" data-cost-period></p><p class="description" data-cost-note></p><div class="actions" data-cost-sources></div></div></div>
+      <div class="salary-expense-grid">${salaryExpenseCategories.map(([key,label]) => `<label>${label}<input name="expense-${key}" type="number" min="0" max="100000000000000" step="any" inputmode="decimal" placeholder="0"><small data-expense-origin="${key}">Manual entry</small></label>`).join('')}</div>
     </details>
     ${isCurrent ? '' : `<details class="salary-subsection" open><summary>One-time moving costs <span data-moving-total></span></summary><p class="description">Enter costs you expect to pay personally, after employer reimbursements.</p><div class="salary-expense-grid">
       ${salaryNumberField('moving','Moving and travel')}${salaryNumberField('visa','Visa and permits')}${salaryNumberField('otherOneTime','Other one-time costs','Deposits, temporary housing, or setup costs.')}
@@ -63,7 +67,7 @@ function renderSalaryComparator(code) {
     <form class="salary-comparator-form" id="salary-comparator-form">
       <section class="panel salary-settings"><label>Comparison currency<select name="baseCurrency">${salaryCurrencies.map(currency => `<option value="${currency}"${currency === initialCurrency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
         <label>Sensitivity change (%)<input name="sensitivity" type="number" min="1" max="50" step="1" value="10" required><small>Test changes to salary, rent and exchange rates.</small></label>
-        <div><button type="button" class="secondary" id="salary-fetch-rates">Get reference exchange rates</button><p class="description">Fetch the latest available rates from <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a> or enter your own. Reference rates can differ from the amounts a bank or transfer provider offers.</p></div>
+        <div><button type="button" class="secondary" id="salary-fetch-rates">Get reference exchange rates</button><p class="description">Automatic rates use <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a>. Open Google Finance for each currency pair and enter its displayed rate if preferred.</p></div>
       </section>
       <div class="salary-offers" id="salary-offers">${salaryOfferMarkup(0,initialCode)}${salaryOfferMarkup(1,initialCode)}</div>
       <div class="salary-form-actions"><button type="button" class="secondary" id="salary-add-offer">+ Add another offer</button><button type="submit" class="primary">${icon('calculator')} Compare job offers</button><p class="description" role="status" id="salary-form-status"></p></div>
@@ -80,6 +84,7 @@ function renderSalaryComparator(code) {
   const offerCards = () => [...offers.querySelectorAll('.salary-offer')];
   const field = (card,name) => card.querySelector(`[name="${name}"]`);
   const number = (card,name) => Number(field(card,name)?.value || 0);
+  const costStates = new WeakMap();
   const toggle = (card,key,visible) => card.querySelectorAll(`[data-salary-field="${key}"]`).forEach(wrapper => {
     wrapper.hidden = !visible;
     wrapper.querySelectorAll('input,select').forEach(input => { input.disabled = !visible; });
@@ -87,6 +92,19 @@ function renderSalaryComparator(code) {
 
   function refreshCard(card,resetRate = false) {
     const country = byCode.get(field(card,'code').value);
+    const cityOptions = card.querySelector('[data-city-options]');
+    if (cityOptions.dataset.country !== country.code) {
+      cityOptions.dataset.country = country.code;
+      cityOptions.replaceChildren(...livingCostCityOptions(country.code).map(name => {
+        const option = document.createElement('option');
+        option.value = name;
+        return option;
+      }));
+    }
+    card.querySelector('[data-cost-household]').hidden = !['GB','IN'].includes(country.code);
+    card.querySelector('[data-cost-bedrooms]').hidden = !['GB','SG'].includes(country.code);
+    const bedroomLabels = country.code === 'SG' ? ['3-room HDB','4-room HDB','5-room HDB','Executive HDB'] : ['1 bedroom','2 bedrooms','3 bedrooms','4+ bedrooms'];
+    [...field(card,'costBedrooms').options].forEach((option,index) => { option.textContent = bedroomLabels[index]; });
     const base = form.elements.baseCurrency.value;
     const employment = field(card,'employment');
     for (const option of employment.options) if (['inside','outside','umbrella'].includes(option.value)) option.hidden = country.code !== 'GB';
@@ -128,14 +146,73 @@ function renderSalaryComparator(code) {
     }
     rate.readOnly = country.currency === base;
     card.querySelector('[data-exchange-help]').textContent = `How many ${base} equal 1 ${country.currency}?`;
+    const googleRate = card.querySelector('[data-google-rate]');
+    googleRate.hidden = country.currency === base;
+    googleRate.href = `https://www.google.com/finance/quote/${country.currency}-${base}`;
     const amount = new Intl.NumberFormat(undefined,{style:'currency',currency:country.currency,currencyDisplay:'code',maximumFractionDigits:2});
-    card.querySelector('[data-expense-help]').textContent = `Enter monthly costs in ${country.currency}${country.code === 'IN' ? ' (rupees)' : ''}, using the same household or personal basis for every offer.`;
+    card.querySelector('[data-expense-help]').textContent = `Enter monthly costs in ${country.currency}${country.code === 'IN' ? ' (rupees)' : ''}, using the same household or personal basis for every offer. Blank fields count as zero.`;
     const incomeUnit = country.code === 'IN' && field(card,'incomeUnit').value === 'lakh' ? 100000 : 1;
     const annualGross = number(card,'gross') * incomeUnit * (field(card,'frequency').value === 'monthly' ? 12 : 1);
     card.querySelector('[data-annual-preview]').textContent = field(card,'gross').value === '' ? '—' : amount.format(annualGross);
     card.querySelector('[data-expense-total]').textContent = amount.format(salaryExpenseCategories.reduce((sum,[key]) => sum + number(card,'expense-' + key),0));
     const moving = card.querySelector('[data-moving-total]');
     if (moving) moving.textContent = amount.format(number(card,'moving') + number(card,'visa') + number(card,'otherOneTime'));
+  }
+
+  function applyLivingCosts(card,replaceOverrides = false) {
+    const country = byCode.get(field(card,'code').value);
+    const city = field(card,'city').value.trim();
+    const estimate = livingCostEstimate(country.code,city,number(card,'costMembers'),number(card,'costBedrooms'));
+    const previous = costStates.get(card);
+    const key = [country.code,city,number(card,'costMembers'),number(card,'costBedrooms')].join('|');
+    if (!replaceOverrides && previous?.key === key) return;
+    costStates.set(card,{key,currency:country.currency,estimate});
+    const details = card.querySelector('[data-cost-details]');
+    const message = card.querySelector('[data-cost-state]');
+    const autoButton = card.querySelector('[data-apply-costs]');
+    let changed = 0;
+    let manual = 0;
+    for (const [name] of salaryExpenseCategories) {
+      const input = field(card,'expense-' + name);
+      const origin = card.querySelector(`[data-expense-origin="${name}"]`);
+      const value = estimate?.currency === country.currency ? estimate.expenses[name] : undefined;
+      const overridden = input.dataset.manualCost === 'true';
+      input.required = name === 'rent' && Boolean(estimate) && !Number.isFinite(value);
+      if (Number.isFinite(value) && (!overridden || replaceOverrides)) {
+        input.value = String(value);
+        input.dataset.autoCost = 'true';
+        delete input.dataset.manualCost;
+        origin.textContent = 'Public estimate · editable';
+        changed++;
+      } else if (!overridden && input.dataset.autoCost === 'true') {
+        input.value = '';
+        delete input.dataset.autoCost;
+        origin.textContent = 'Manual entry needed';
+      } else {
+        origin.textContent = overridden ? 'Manually adjusted' : 'Manual entry needed';
+        if (overridden) manual++;
+      }
+    }
+    details.hidden = !estimate;
+    autoButton.disabled = !estimate;
+    autoButton.textContent = manual ? 'Restore public estimates' : 'Apply public estimates';
+    if (estimate) {
+      details.querySelector('[data-cost-location]').textContent = `${estimate.location} · ${estimate.scope}`;
+      details.querySelector('[data-cost-period]').textContent = estimate.period;
+      details.querySelector('[data-cost-note]').textContent = estimate.note;
+      const links = details.querySelector('[data-cost-sources]');
+      links.replaceChildren(...estimate.sources.map(([label,url]) => {
+        const link = document.createElement('a');
+        link.className = 'text-link'; link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = label;
+        return link;
+      }));
+      message.textContent = `${changed} expense fields filled. ${manual ? 'Manual adjustments retained. ' : ''}${field(card,'expense-rent').required ? 'Enter actual housing cost, or 0 if none. ' : ''}Review remaining costs before comparing.`;
+    } else {
+      message.textContent = 'No public spending benchmark is available for this country yet. Enter your costs manually.';
+    }
+    if (previous && previous.currency !== country.currency && manual) message.textContent += ' Check retained amounts in the new currency.';
+    refreshCard(card);
+    invalidateResults();
   }
 
   function updateCards() {
@@ -214,6 +291,11 @@ function renderSalaryComparator(code) {
     field(offers.lastElementChild,'code').focus();
   });
   offers.addEventListener('click',event => {
+    const apply = event.target.closest('[data-apply-costs]');
+    if (apply) {
+      applyLivingCosts(apply.closest('.salary-offer'),true);
+      return;
+    }
     const remove = event.target.closest('[data-remove-offer]');
     if (!remove || offerCards().length <= 2) return;
     remove.closest('.salary-offer').remove();
@@ -223,6 +305,13 @@ function renderSalaryComparator(code) {
   });
   form.addEventListener('input',event => {
     const card = event.target.closest('.salary-offer');
+    if (card && event.target.name?.startsWith('expense-')) {
+      event.target.dataset.manualCost = 'true';
+      delete event.target.dataset.autoCost;
+      const key = event.target.name.slice(8);
+      card.querySelector(`[data-expense-origin="${key}"]`).textContent = 'Manually adjusted';
+      card.querySelector('[data-apply-costs]').textContent = 'Restore public estimates';
+    }
     if (card) refreshCard(card);
     else if (event.target === form.elements.baseCurrency) offerCards().forEach(item => refreshCard(item,true));
     if (card && event.target.name === 'exchangeRate') {
@@ -234,6 +323,10 @@ function renderSalaryComparator(code) {
     }
     status.textContent = '';
     invalidateResults();
+  });
+  form.addEventListener('change',event => {
+    const card = event.target.closest('.salary-offer');
+    if (card && ['code','city','costMembers','costBedrooms'].includes(event.target.name)) applyLivingCosts(card);
   });
   getRates.addEventListener('click',fetchReferenceRates);
   form.addEventListener('submit',event => {
@@ -260,7 +353,8 @@ function renderSalaryComparator(code) {
         return recalculated.available ? recalculated.netMonthly : null;
       };
       const current = comparisons[0]?.relocation;
-      comparisons.push({label,country,city:field(card,'city').value.trim(),salary,relocation,expenses:relocationInput.expenses,
+      const autoExpenseFields = salaryExpenseCategories.filter(([name]) => field(card,'expense-' + name).dataset.autoCost === 'true').map(([name]) => name);
+      comparisons.push({label,country,city:field(card,'city').value.trim(),salary,relocation,expenses:relocationInput.expenses,costEstimate:costStates.get(card)?.estimate,autoExpenseFields,
         decision:index ? salaryRelocationDecision(current,relocation,takeHomeForGross) : undefined,
         sensitivity:index ? salaryRelocationSensitivity(current,relocationInput,takeHomeForGross,Number(form.elements.sensitivity.value)) : []});
     }

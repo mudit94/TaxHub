@@ -71,6 +71,15 @@
 .salary-tax-note{color:var(--muted);font-size:12px;line-height:1.55;border-radius:8px;padding:12px;background:var(--bg)}
 .salary-annual-preview{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;background:var(--bg);border-radius:8px;font-size:12px;color:var(--muted)}
 .salary-annual-preview output{color:var(--ink);font-weight:700;text-align:right}
+.salary-cost-assistant{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:grid;gap:10px}
+.salary-cost-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.salary-cost-actions .description{margin:0;flex:1 1 160px}
+.salary-cost-details{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:5px}
+.salary-cost-details strong{font-size:13px;line-height:1.45}
+.salary-cost-details .description{margin:0;font-size:12px}
+.salary-cost-details .actions{flex-wrap:wrap;gap:8px;font-size:11px}
+.salary-expense-grid small[data-expense-origin]{font-size:11px}
+.salary-result-metrics dt small{display:block;font-size:11px}
 .salary-subsection summary>span{float:right;font-size:12px;color:var(--muted);font-weight:600}
 .salary-offer-foot{display:flex;flex-wrap:wrap;gap:12px;font-size:12px}
 .salary-form-actions [role=status]{flex-basis:100%;color:var(--muted)}
