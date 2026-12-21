@@ -75,6 +75,24 @@ test('progressive bands charge only income within each band', () => {
   assert.equal(run('bandTax(250, [[100, 0], [200, .1], [Infinity, .2]])'), 20);
 });
 
+test('India new regime distinguishes 2.4 and 24 lakh gross salaries and applies rebate and marginal relief', () => {
+  const calculate = gross => evaluate(`taxModels.IN.calculate({gross:${gross},regime:'new',selfEmployed:false})`);
+  assert.equal(calculate(240000).incomeTax,0);
+  assert.equal(calculate(1275000).incomeTax,0);
+  assert.equal(calculate(1285000).incomeTax,10400);
+  const full = calculate(2400000);
+  assert.equal(full.taxable,2325000);
+  assert.equal(full.indiaTaxDetail.slabTax,281250);
+  assert.equal(full.indiaTaxDetail.cess,11250);
+  assert.equal(full.incomeTax,292500);
+  assert.equal(calculate(20000).reliefs.standard,20000);
+  assert.equal(run(`calculatorIncome({income:{value:'24'},frequency:{value:'annual'},incomeUnit:{value:'lakh'}})`),2400000);
+  assert.equal(run(`calculatorIncome({income:{value:'2'},frequency:{value:'monthly'},incomeUnit:{value:'lakh'}})`),2400000);
+  const withNps = evaluate(`taxModels.IN.calculate({gross:2400000,regime:'new',pension:200000,indiaNpsSalary:1000000})`);
+  assert.equal(withNps.reliefs.allowance,140000);
+  assert.equal(withNps.taxable,2185000);
+});
+
 test('calculator regression cases for all four supported countries', () => {
   const cases = [
     ['GB', '{gross: 12570, expenses: 0, selfEmployed: false, region: "england"}', 0, 0],

@@ -68,9 +68,15 @@ function immediateTranslation(locale,text) {
   if (locale === 'en' || !/[A-Za-z]{2}/.test(text) || /^\s*(?:[A-Z]{2,5}|[\d,.%£$€₹¥]+)\s*$/.test(text)) return text;
   const label = translationLabels[text]?.[translationLabelIndex[locale]];
   if (label) return label;
-  const countryCode = translationCountries.get(text);
+  const suffix = text.match(/ \((reference rates|enter local rates)\)$/);
+  const countryName = suffix ? text.slice(0,-suffix[0].length) : text;
+  const countryCode = translationCountries.get(countryName);
   if (countryCode) {
-    try { return new Intl.DisplayNames(locale,{type:'region',fallback:'none'}).of(countryCode) || text; } catch { return text; }
+    try {
+      const name = new Intl.DisplayNames(locale,{type:'region',fallback:'none'}).of(countryCode) || countryName;
+      const suffixLabels = {'reference rates':['tasas de referencia','taux de référence','संदर्भ दरें'],'enter local rates':['introducir tasas locales','saisir les taux locaux','स्थानीय दरें दर्ज करें']};
+      return suffix ? `${name} (${suffixLabels[suffix[1]][translationLabelIndex[locale]]})` : name;
+    } catch { return text; }
   }
   const {template,protectedParts} = translationTemplate(text);
   const result = translationCache.get(translationKey(locale,template));

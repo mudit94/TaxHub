@@ -24,11 +24,13 @@ const taxModels = {
       ['Choosing a tax regime', 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act'],
       ['Income Tax Department payment guidance', 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/tax-payments']
     ],
-    calculate({gross, expenses, selfEmployed, regime, ageGroup, indiaDeductions}) {
+    calculate({gross, expenses = 0, selfEmployed, regime, ageGroup = 'under60', indiaDeductions = 0,
+      pension = 0, indiaNpsSalary = 0, indiaGovernmentEmployer = false}) {
       const oldRegime = regime === 'old';
-      const standardDeduction = selfEmployed ? 0 : oldRegime ? 50000 : 75000;
+      const standardDeduction = selfEmployed ? 0 : Math.min(gross,oldRegime ? 50000 : 75000);
       const deductions = oldRegime ? indiaDeductions : 0;
-      const taxable = Math.round(Math.max(0, gross - expenses - standardDeduction - deductions) / 10) * 10;
+      const employerNps = selfEmployed ? 0 : Math.min(pension,Math.min(gross,indiaNpsSalary) * (oldRegime && !indiaGovernmentEmployer ? .10 : .14));
+      const taxable = Math.round(Math.max(0, gross - expenses - standardDeduction - deductions - employerNps) / 10) * 10;
       const exemption = {under60:250000, senior:300000, superSenior:500000}[ageGroup];
       const bands = oldRegime
         ? [[exemption,0],[500000,.05],[1000000,.20],[Infinity,.30]]
@@ -41,6 +43,7 @@ const taxModels = {
       }
 
       const rebate = beforeRebate-tax;
+      const afterRebate = tax;
       const surchargeTiers = [[5000000,.10],[10000000,.15],[20000000,.25]];
       if (oldRegime) surchargeTiers.push([50000000,.37]);
       const tier = surchargeTiers.findLastIndex(([threshold]) => taxable > threshold);
@@ -50,7 +53,10 @@ const taxModels = {
         const taxAtThreshold = bandTax(threshold, bands) * (1 + previousRate);
         tax = Math.min(tax * (1 + rate), taxAtThreshold + taxable - threshold);
       }
-      return {taxable, incomeTax: Math.round(tax * 1.04 / 10) * 10, contribution: 0, band:incomeTaxBand(taxable,bands), reliefs:{standard:standardDeduction,credits:rebate}};
+      const cess = tax * .04;
+      return {taxable, incomeTax: Math.round((tax + cess) / 10) * 10, contribution: 0, band:incomeTaxBand(taxable,bands),
+        reliefs:{standard:standardDeduction,allowance:employerNps,credits:rebate},
+        indiaTaxDetail:{bands,slabTax:beforeRebate,rebate,surcharge:tax-afterRebate,cess,standardDeduction,employerNps,deductions}};
     }
   },
 
@@ -323,7 +329,8 @@ function paymentComparison(model, selfEmployed, paidValue, incomeTax, contributi
 }
 
 function calculatorIncome(fields) {
-  return Math.round((Number(fields.income.value)||0) * (fields.frequency.value === 'monthly' ? 1200 : 100)) / 100;
+  const unit = fields.incomeUnit?.value === 'lakh' ? 100000 : 1;
+  return Math.round((Number(fields.income.value)||0) * unit * (fields.frequency.value === 'monthly' ? 1200 : 100)) / 100;
 }
 
 function calculatorInputs(fields) {
@@ -335,12 +342,28 @@ function calculatorInputs(fields) {
     filingStatus:fields.filingStatus?.value,itemized:Number(fields.itemized?.value || 0),
     regime:fields.regime?.value,ageGroup:fields.ageGroup?.value,
     indiaDeductions:Number(fields.indiaDeductions?.value || 0),extraDeductions:Number(fields.extraDeductions?.value || 0),
+    indiaNpsSalary:fields.indiaNpsSalary && !fields.indiaNpsSalary.disabled ? Number(fields.indiaNpsSalary.value || 0) : 0,
+    indiaGovernmentEmployer:Boolean(fields.indiaGovernmentEmployer?.checked),
     standardWorkDeduction:Boolean(fields.standardWorkDeduction?.checked && !fields.standardWorkDeduction.disabled)
   };
 }
 
 function taxBandMarkup() {
   return '<div class="calc-year calc-wide" aria-live="polite"><span>Your marginal tax band</span><strong id="current-tax-band">Enter income to see your band</strong><small>Based on taxable income after deductions and allowances. Earlier bands are still taxed at their own rates.</small></div>';
+}
+
+function indiaSlabBreakdown(detail,taxable,amount) {
+  let lower = 0;
+  const rows = [];
+  for (const [upper,rate] of detail.bands) {
+    const taxed = Math.max(0,Math.min(taxable,upper)-lower);
+    if (taxed > 0) {
+      const range = Number.isFinite(upper) ? `${amount.format(lower)} – ${amount.format(upper)}` : `Above ${amount.format(lower)}`;
+      rows.push(`<div><dt>${range} (${Math.round(rate*100)}%)</dt><dd>${amount.format(taxed*rate)}</dd></div>`);
+    }
+    lower = upper;
+  }
+  return `<details class="calc-savings"><summary>See tax calculated for each income slab</summary><dl>${rows.join('')}</dl></details>`;
 }
 
 function renderCalculator(code) {
@@ -355,8 +378,12 @@ function renderCalculator(code) {
       <label>Annual itemized deductions (optional)<input name="itemized" type="number" min="0" max="1200000000" step=".01" placeholder="0"><small>The estimate uses the standard deduction if it is higher.</small></label>
       <label id="pension-field">Annual traditional 401(k) deferral (optional)<input name="pension" type="number" min="0" max="24500" step=".01" placeholder="0"><small>Enter pre-tax employee deferrals up to the regular 2026 limit. This reduces current federal income tax. Social Security and Medicare still apply.</small></label>`,
     IN: `<label>Tax regime<select name="regime"><option value="new">New regime (default)</option><option value="old">Old regime</option></select></label>
+      <div class="calc-savings calc-wide" id="india-regime-note"><strong>New regime: zero tax up to ₹12 lakh of taxable income</strong><p>With the ₹75,000 standard deduction, eligible residents who earn only salary taxed at ordinary rates can have zero income tax on annual gross salary up to ₹12.75 lakh. Marginal relief applies just above the taxable income threshold.</p></div>
       <label>Age at any point in the tax year<select name="ageGroup"><option value="under60">Under 60</option><option value="senior">60–79</option><option value="superSenior">80 or older</option></select><small>Used for the old-regime comparison.</small></label>
-      <label>Annual eligible old-regime deductions (optional)<input name="indiaDeductions" type="number" min="0" max="1200000000" step=".01" placeholder="0"><small>Enter the eligible total after applying individual limits. The calculator applies the salary standard deduction separately.</small></label>`,
+      <label>Annual eligible old-regime deductions (optional)<input name="indiaDeductions" type="number" min="0" max="1200000000" step=".01" placeholder="0"><small>Used only for the old-regime estimate and comparison. Exclude the automatic standard deduction and employer NPS entered separately.</small></label>
+      <label id="pension-field">Annual employer NPS contribution (optional)<input name="pension" type="number" min="0" step=".01" placeholder="0"><small>Enter only the employer contribution already included in gross salary.</small></label>
+      <label id="india-nps-salary-field">Annual NPS-eligible salary (optional)<input name="indiaNpsSalary" type="number" min="0" step=".01" placeholder="0"><small>Basic salary plus qualifying dearness allowance, excluding other allowances and perquisites. The new regime permits up to 14% under section 124.</small></label>
+      <label class="calc-check calc-wide" id="india-nps-employer-field"><input type="checkbox" name="indiaGovernmentEmployer"><span>Central or State Government employer (used for the old-regime comparison)</span></label>`,
     AU: `<label class="calc-check calc-wide" id="au-standard-work"><input type="checkbox" name="standardWorkDeduction" checked><span>Apply the eligible employee work-expense standard deduction (up to A$1,000)<small>When selected, enter only work expenses covered by the standard deduction. The estimate uses the higher amount.</small></span></label>`
   };
   main.innerHTML = heading('Salary tax calculator',`Estimate tax on employment or self-employment income in ${byCode.get(code).name}.`, `<div class="actions">${Object.hasOwn(savingsGuides,code) ? savingsLink(code) : ''}${filingChecklistLink(code)}</div>`) +
@@ -367,7 +394,9 @@ function renderCalculator(code) {
         <div class="calc-year"><span>Tax year</span><strong>${model.year}</strong></div>
         <label>Employment type<select name="employment"><option value="employee">Employee</option><option value="self">Self-employed / sole trader</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
         <label>Income frequency<select name="frequency"><option value="annual">Annual</option><option value="monthly">Monthly</option></select></label>
+        ${code === 'IN' ? '<label>Income amount unit<select name="incomeUnit"><option value="rupees">Rupees (₹)</option><option value="lakh">Lakhs (₹1,00,000 each)</option></select></label>' : ''}
         <label><span id="income-label">Gross pay (${model.currency})</span><input name="income" type="number" min="0" max="100000000" step=".01" required inputmode="decimal" placeholder="0.00"><small id="income-help">Enter pay before tax, including any bonus.</small></label>
+        ${code === 'IN' ? '<div class="calc-year calc-wide" aria-live="polite"><span>Annual gross income used for tax</span><strong id="india-annual-gross">—</strong><small>For an annual salary of ₹24 lakh, enter 2400000 rupees or choose Lakhs and enter 24.</small></div>' : ''}
         <label id="expenses-field" ${code === 'AU' ? '' : 'hidden'}><span id="expenses-label">Annual deductible work expenses (optional)</span><input name="expenses" type="number" min="0" max="1200000000" step=".01" inputmode="decimal" placeholder="0.00" ${code === 'AU' ? '' : 'disabled'}></label>
         ${countryFields[code] || ''}
         ${model.extraDeductions ? '<label>Other eligible annual deductions (optional)<input name="extraDeductions" type="number" min="0" step=".01" placeholder="0"><small>Enter allowable amounts after local limits; exclude expenses already entered and allowances included automatically.</small></label>' : ''}
@@ -413,6 +442,18 @@ function renderCalculator(code) {
       fields.pension.disabled = selfEmployed || Boolean(contract);
       fields.pension.setCustomValidity('');
     }
+    if (code === 'IN') {
+      main.querySelector('#india-regime-note').hidden = fields.regime.value === 'old';
+      main.querySelector('#india-nps-salary-field').hidden = selfEmployed;
+      main.querySelector('#india-nps-employer-field').hidden = selfEmployed;
+      fields.indiaNpsSalary.disabled = selfEmployed;
+      fields.indiaGovernmentEmployer.disabled = selfEmployed;
+      fields.indiaNpsSalary.setCustomValidity('');
+      fields.income.max = fields.incomeUnit.value === 'lakh' ? '1000' : '100000000';
+      const annual = calculatorIncome(fields);
+      const lakh = new Intl.NumberFormat('en-IN',{maximumFractionDigits:5}).format(annual / 100000);
+      main.querySelector('#india-annual-gross').textContent = fields.income.value === '' ? '—' : `${amount.format(annual)} (${lakh} lakh)`;
+    }
     if (trading) {
       main.querySelector('#trading-option').hidden = !selfEmployed;
       trading.disabled = !selfEmployed;
@@ -427,6 +468,7 @@ function renderCalculator(code) {
     fields.expenses.disabled = !allowsExpenses || usesTradingAllowance;
     fields.expenses.setCustomValidity('');
     main.querySelector('#income-label').textContent = `${contract?.gross || (selfEmployed ? 'Gross business revenue' : 'Gross pay')} (${model.currency})`;
+    if (code === 'IN' && fields.incomeUnit.value === 'lakh') main.querySelector('#income-label').textContent = `${selfEmployed ? 'Gross business revenue' : 'Gross pay'} (lakhs INR)`;
     main.querySelector('#income-help').textContent = contract?.input || (selfEmployed ? 'Enter revenue before business expenses.' : 'Enter pay before tax and pension contributions, including any bonus.');
     main.querySelector('#expenses-label').textContent = selfEmployed ? 'Annual allowable business expenses (optional)' : 'Annual deductible work expenses (optional)';
     const inputs = calculatorInputs(fields);
@@ -455,7 +497,12 @@ function renderCalculator(code) {
       fields.pension.reportValidity();
       return;
     }
-    const {taxable, incomeTax, contribution, band} = model.calculate(inputs);
+    if (code === 'IN' && pension > 0 && (inputs.indiaNpsSalary <= 0 || inputs.indiaNpsSalary > gross)) {
+      fields.indiaNpsSalary.setCustomValidity('Enter the annual qualifying NPS salary, greater than zero and no higher than gross salary.');
+      fields.indiaNpsSalary.reportValidity();
+      return;
+    }
+    const {taxable, incomeTax, contribution, band, indiaTaxDetail} = model.calculate(inputs);
     const total = incomeTax + contribution;
     const afterTax = gross - expenses - pension - total;
     const contract = code === 'GB' && Object.hasOwn(ukContractProfiles,inputs.employment) ? ukContractProfiles[inputs.employment] : null;
@@ -465,6 +512,7 @@ function renderCalculator(code) {
         <div><dt>Annual gross income</dt><dd>${amount.format(gross)}</dd></div>
         <div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div>
         ${band ? `<div><dt>Marginal income tax band</dt><dd>${taxBandLabel(band,amount)}</dd></div>` : ''}
+        ${indiaTaxDetail ? `<div><dt>Salary standard deduction</dt><dd>${amount.format(indiaTaxDetail.standardDeduction)}</dd></div><div><dt>Employer NPS deduction</dt><dd>${amount.format(indiaTaxDetail.employerNps)}</dd></div><div><dt>Tax before rebate</dt><dd>${amount.format(indiaTaxDetail.slabTax)}</dd></div><div><dt>Income tax rebate or marginal rebate</dt><dd>${amount.format(indiaTaxDetail.rebate)}</dd></div><div><dt>Surcharge after marginal relief</dt><dd>${amount.format(indiaTaxDetail.surcharge)}</dd></div><div><dt>Health and education cess (4%)</dt><dd>${amount.format(indiaTaxDetail.cess)}</dd></div>` : ''}
         <div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div>
         ${model.contribution ? `<div><dt>${model.contribution}</dt><dd>${amount.format(contribution)}</dd></div>` : ''}
         <div><dt>Effective rate on gross income</dt><dd>${percent.format(gross ? total / gross : 0)}</dd></div>
@@ -472,6 +520,7 @@ function renderCalculator(code) {
         <div class="calc-net"><dt>After included taxes and entered costs</dt><dd>${amount.format(afterTax)}</dd></div>
         <div><dt>Monthly equivalent</dt><dd>${amount.format(afterTax / 12)}</dd></div>
       </dl>
+      ${indiaTaxDetail ? indiaSlabBreakdown(indiaTaxDetail,taxable,amount) : ''}
       ${paymentComparison(model, inputs.selfEmployed, fields.taxPaid.value, incomeTax, contribution, amount)}
       ${savingsComparison(model, inputs, total, amount)}`;
     mountTaxBreakdown(results,{gross,incomeTax,contribution,expenses,pension,afterTax},amount);
