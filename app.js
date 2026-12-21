@@ -88,6 +88,8 @@ const indexed = new Set('AL AO AR AM AT AZ BD BB BE BO BA BW BR BG CV KH CA TD C
 const slugOverrides = {JM:'jamaica',TW:'taiwan',MK:'north-macedonia',TR:'turkiye'};
 function renderCountry(country) {
   const guide = guides[country.code];
+  const model = taxModels[country.code];
+  const preset = localTaxPreset(country);
   const slug = guide?.slug || (indexed.has(country.code) ? slugOverrides[country.code] || normalize(country.name).replaceAll(' ','-') : '');
   const source = slug ? taxIndex + slug : taxIndex;
   const links = slug ? [
@@ -97,10 +99,25 @@ function renderCountry(country) {
   ] : [];
   main.innerHTML = `<a class="text-link back" href="#explore">${icon('back')} Explore countries</a>
     <div class="section-head"><div class="detail-head">${flag(country)}<div><h1>${country.name}</h1><p>${country.region} · Tax guide</p></div></div>
-    <div class="actions">${bookmark(country,true)}${calculatorLink(country.code)}${savingsLink(country.code)}<a href="#planning/${country.code}" class="secondary">Planning tools</a><a href="#advisors/${country.code}" class="primary">${icon('briefcase')} Find a CA</a></div></div>
+    <div class="actions">${bookmark(country,true)}<a href="#comparison/${country.code}" class="secondary">Compare country ${icon('arrow')}</a><a href="#calculator/${country.code}" class="primary">${icon('calculator')} Estimate tax</a></div></div>
+    <section class="country-source-summary panel" aria-label="Income tax estimate provenance">
+      <div><span>Local currency</span><strong>${country.currency}</strong></div>
+      <div><span>Calculator tax year</span><strong>${model?.year || preset.year || 'Confirm locally'}</strong></div>
+      <div><span>Income tax estimate</span><strong class="source-status ${model || preset.verified ? 'source-status-supported' : 'source-status-reference'}">${model ? 'Detailed model' : preset.verified ? 'Official-source schedule' : preset.bands.length ? 'Reference schedule' : 'Manual rates required'}</strong></div>
+      <div class="country-source-link">${model?.sources[0] ? ext(...model.sources[0]) : preset.source ? ext(preset.sourceTitle || 'View rate source',preset.source) : ext('Tax reference index',taxIndex)}${preset.reviewed && !model ? `<small>Reference reviewed ${preset.reviewed}</small>` : ''}</div>
+    </section>
     <p class="description">${guide ? 'Headline rates for orientation. Your actual rate depends on the tax year and your circumstances.' : slug ? 'Use these starting points to explore the country’s tax rules.' : 'A country-specific summary is pending. Use this checklist when researching local rules or speaking with a tax professional.'}</p>
     <div class="detail-grid">${topics.map((topic,i) => `<article class="panel">${guide ? `<div class="metric">${guide.rates[i]}</div>` : ''}<h3>${topic}</h3><p>${guide?.notes[i] || primers[i]}</p>${links[i] ? `<div class="source-row">${ext(links[i][1], links[i][0])}</div>` : ''}</article>`).join('')}</div>
     <section class="panel"><h2>Tax references</h2><div class="actions source-row">${guide ? ext(...guide.authority) : ''}${ext(slug ? 'PwC country summary' : 'PwC Worldwide Tax Summaries index',source)}<a class="text-link" href="#moving/${country.code}">Moving to this country ${icon('arrow')}</a>${country.code === 'GB' ? ir35Link() : ''}</div></section>`;
+}
+
+function countryFeatureNavigation(country, route) {
+  const sections = [['country','Overview','globe'],['calculator','Calculator','calculator'],
+    ['savings','Tax savings','bookmark'],['deadlines','Deadlines','calendar'],
+    ['advisors','Accountants','briefcase'],['planning','Planning','calendar']];
+  return `<nav class="country-feature-navigation" aria-label="${country.name} tax guide sections">
+    ${sections.map(([target,label,symbol]) => `<a class="country-feature-tab" href="#${target}/${country.code}"${target === route ? ' aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></a>`).join('')}
+  </nav>`;
 }
 function renderAdvisorDirectories(country) {
   const local = country ? [...(localAccountantDirectories[country.code] || []), ...(guides[country.code]?.directory ? [guides[country.code].directory] : [])] : [];
@@ -145,7 +162,7 @@ function advisorCard(person) {
     ${person.email && person.quote !== false ? `<div class="card-foot"><span class="description">Pricing on request</span><button class="secondary" type="button" data-quote="${advisors.indexOf(person)}">Request a quote ${icon('arrow')}</button></div>` :
       `<div class="card-foot"><span class="description">Availability to be confirmed</span>${ext(person.linkedin ? 'View contact profile' : 'Find contact details',person.source)}</div>`}</article>`;
 }
-function renderAdvisors(country) {
+function renderAdvisors(country, initialQuery = '') {
   const list = country ? advisors.filter(person => person.country === country.code) :
     [...advisors].sort((a,b) => (byCode.get(a.country)?.name || 'Remote practice').localeCompare(byCode.get(b.country)?.name || 'Remote practice'));
   const coveredCountries = new Set(advisors.map(person => person.country).filter(Boolean)).size;
@@ -153,15 +170,27 @@ function renderAdvisors(country) {
     `<section class="panel advisor-filters" aria-label="Filter professional profiles">
       <label>Country or jurisdiction served<select id="advisor-country"><option value="">All listed countries</option>${countries.map(item => `<option value="${item.code}" ${item === country ? 'selected' : ''}>${item.name}</option>`).join('')}</select></label>
       <label>Search profiles<input type="search" id="advisor-query" placeholder="Name, city, firm or specialty"></label>
+      <label>Location<input type="search" id="advisor-location-filter" placeholder="City or region"></label>
+      <label>Reported qualification<select id="advisor-qualification-filter"><option value="">Any qualification or contact</option><option value="chartered">Chartered accountant / CA</option><option value="certified">Certified or public accountant / CPA</option><option value="acca">ACCA / FCCA</option><option value="other">Other individually reported credentials</option><option value="referral">Referral, firm or unconfirmed credential</option></select></label>
+      <label>Reported specialty<select id="advisor-specialty-filter"><option value="">Any specialty</option><option value="tax">Tax</option><option value="audit">Audit</option><option value="accounting">Accounting / bookkeeping</option><option value="business">Financial / business advisory</option></select></label>
+      <label>Public contact details<select id="advisor-contact-filter"><option value="">Any contact details</option><option value="email">Email listed</option><option value="linkedin">LinkedIn profile listed</option><option value="both">Email and LinkedIn listed</option><option value="quote">Quote request available</option></select></label>
+      <div class="advisor-filter-footer"><p class="description">Filters use published descriptions. Confirm qualifications and available services directly.</p><button type="button" class="secondary" id="advisor-reset-filters">Clear filters</button></div>
     </section>` +
     (country?.code === 'GB' ? `<p class="description">Ask whether the adviser handles IR35 status reviews, off-payroll PAYE or limited company filings. ${ir35Link()}</p>` : '') +
     '<section class="advisor-profiles" aria-labelledby="advisor-profiles-heading"><h2 id="advisor-profiles-heading">Professionals and accounting contacts</h2><p id="advisor-profile-count" class="description" role="status" tabindex="-1"></p><div id="advisor-profile-results"></div><div id="advisor-pagination"></div></section>' +
     renderAdvisorDirectories(country);
 
   const searchProfiles = main.querySelector('#advisor-query');
+  searchProfiles.value = initialQuery;
   const count = main.querySelector('#advisor-profile-count');
   const results = main.querySelector('#advisor-profile-results');
   const pagination = main.querySelector('#advisor-pagination');
+  const locationFilter = main.querySelector('#advisor-location-filter');
+  const qualificationFilter = main.querySelector('#advisor-qualification-filter');
+  const specialtyFilter = main.querySelector('#advisor-specialty-filter');
+  const contactFilter = main.querySelector('#advisor-contact-filter');
+  const filters = [searchProfiles,locationFilter,qualificationFilter,specialtyFilter,contactFilter];
+  const resetFilters = main.querySelector('#advisor-reset-filters');
   let page = 1;
   let pageSize = listPageSizes[0];
   function showProfiles() {
@@ -169,7 +198,12 @@ function renderAdvisors(country) {
     const matches = list.filter(person => {
       const location = byCode.get(person.country);
       const details = normalize([person.name,person.title,person.city,person.firm,location?.name,location?.aliases].filter(Boolean).join(' '));
-      return words.every(word => details.includes(word));
+      const city = normalize([person.city,location?.name,location?.region].filter(Boolean).join(' '));
+      return words.every(word => details.includes(word)) &&
+        city.includes(normalize(locationFilter.value)) &&
+        advisorMatchesQualification(person,qualificationFilter.value) &&
+        advisorMatchesSpecialty(person,specialtyFilter.value) &&
+        advisorMatchesContact(person,contactFilter.value);
     });
     const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
     page = Math.min(page,pageCount);
@@ -179,7 +213,7 @@ function renderAdvisors(country) {
     pagination.innerHTML = matches.length > 12 ? listPagination({page,pageSize,pageCount,key:'advisor',itemLabel:'Contacts',navLabel:'Advisor pages'}) : '';
     if (!matches.length) {
       results.innerHTML = list.length
-        ? '<div class="empty"><h3>No matching profiles</h3><p>Try another name, city, firm or specialty.</p></div>'
+        ? '<div class="empty"><h3>No matching profiles</h3><p>Try another search or clear the filters.</p></div>'
         : '<div class="empty"><h3>No TaxHub profiles for this country yet</h3><p>Use the professional directories below to continue your search.</p></div>';
       return;
     }
@@ -193,7 +227,12 @@ function renderAdvisors(country) {
     if (remote.length) groups.push(['Remote practice · Location unconfirmed',remote]);
     results.innerHTML = groups.map(([label, people]) => `<section class="advisor-profile-group"><h3>${label}</h3><div class="grid">${people.map(advisorCard).join('')}</div></section>`).join('');
   }
-  searchProfiles.addEventListener('input', () => { page = 1; showProfiles(); });
+  filters.forEach(field => field.addEventListener(field.tagName === 'SELECT' ? 'change' : 'input', () => { page = 1; showProfiles(); }));
+  resetFilters.addEventListener('click', () => {
+    filters.forEach(field => { field.value = ''; });
+    page = 1;
+    showProfiles();
+  });
   pagination.addEventListener('click', event => {
     const button = event.target.closest('[data-advisor-page]');
     if (!button) return;
@@ -211,10 +250,12 @@ function renderAdvisors(country) {
   showProfiles();
 }
 function render() {
-  const [view,code] = location.hash.slice(1).split('/');
+  const [view,code,parameter] = location.hash.slice(1).split('/');
+  let initialQuery = '';
+  try { initialQuery = decodeURIComponent(parameter || ''); } catch { /* Malformed deep link. */ }
   const country = byCode.get(code);
   const planningRoutes = ['planning','filing','deadlines','scenarios','moving','quotes','ir35'];
-  const route = [...planningRoutes,'advisors','saved','calculator','savings','glossary'].includes(view) || (view === 'country' && country) ? view : 'explore';
+  const route = [...planningRoutes,'advisors','saved','calculator','savings','glossary','dashboard','comparison'].includes(view) || (view === 'country' && country) ? view : 'explore';
   window.taxHubView = {
     route,
     navigation: route === 'country' ? 'explore' : planningRoutes.includes(route) ? 'planning' : route,
@@ -223,7 +264,7 @@ function render() {
   window.dispatchEvent(new Event('taxhub:view'));
   if (route === 'calculator') renderCalculator(country?.code || 'GB');
   else if (route === 'savings') renderSavings(country ? code : 'GB');
-  else if (route === 'glossary') renderGlossary(code);
+  else if (route === 'glossary') renderGlossary(code,initialQuery);
   else if (route === 'planning') renderPlanning(code);
   else if (route === 'ir35') renderIR35();
   else if (route === 'filing') renderFiling(country?.code || 'GB');
@@ -232,9 +273,14 @@ function render() {
   else if (route === 'moving') renderMoving(country?.code || 'GB');
   else if (route === 'quotes') renderQuotes(country?.code);
   else if (route === 'saved') renderSaved();
+  else if (route === 'dashboard') renderDashboard();
+  else if (route === 'comparison') renderCountryComparison(code);
   else if (route === 'country') renderCountry(country);
-  else if (route === 'advisors') renderAdvisors(country);
+  else if (route === 'advisors') renderAdvisors(country,initialQuery);
   else renderExplore();
+  if (country && ['country','calculator','savings','deadlines','advisors','planning'].includes(route)) {
+    main.insertAdjacentHTML('afterbegin',countryFeatureNavigation(country,route));
+  }
 }
 search.addEventListener('input', () => { countryPage = 1; renderExplore(); });
 document.querySelector('#search-form').addEventListener('submit', event => {
@@ -311,6 +357,7 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0,0);
 });
 render();
+initializeGlobalSearch();
 main.addEventListener('error', event => {
   if (event.target.matches('.flag img')) event.target.hidden = true;
 }, true);

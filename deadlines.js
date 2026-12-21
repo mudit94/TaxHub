@@ -112,6 +112,14 @@ function deadlineCalendarText(code, entries) {
 
 const deadlineDownloadHelp = 'Choose a country and employment type. Select the deadlines that apply and click “Download selected dates”, or click “Download all dates shown”. Import the downloaded .ics file into your calendar.';
 
+function deadlineCalendarDays(year, month) {
+  const first = new Date(Date.UTC(year,month,1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const total = new Date(Date.UTC(year,month + 1,0)).getUTCDate();
+  return [...Array(offset).fill(null), ...Array.from({length:total}, (_,index) =>
+    new Date(Date.UTC(year,month,index + 1)).toISOString().slice(0,10))];
+}
+
 function renderDeadlines(code) {
   const {scope,entries} = deadlineModels[code];
   const country = byCode.get(code).name;
@@ -130,6 +138,19 @@ function renderDeadlines(code) {
       <div class="actions">${ir35Link()}${ext('Company accounts and tax deadlines',ir35Sources.company)}</div>
     </section>` : ''}
     <section aria-label="Tax dates">
+      <section class="panel deadline-calendar" aria-label="Interactive calendar">
+        <div class="deadline-calendar-toolbar">
+          <div><h2 id="deadline-month-heading" aria-live="polite"></h2><p class="description">Select a date to see its deadlines.</p></div>
+          <div class="actions">
+            <button type="button" class="secondary" id="deadline-prev-month" aria-label="Previous month">←</button>
+            <button type="button" class="secondary" id="deadline-next-month" aria-label="Next month">→</button>
+            <button type="button" class="secondary" id="deadline-today">Today</button>
+            <button type="button" class="secondary" id="deadline-show-all" aria-pressed="false">All dates</button>
+          </div>
+        </div>
+        <div class="deadline-calendar-grid" id="deadline-calendar-grid"></div>
+        <p class="description" id="deadline-calendar-summary" role="status"></p>
+      </section>
       <div id="deadline-events" class="deadline-events"></div>
       <div class="actions deadline-downloads">
         <button type="button" class="primary" id="download-selected-deadlines" disabled>Download selected dates</button>
@@ -141,8 +162,65 @@ function renderDeadlines(code) {
   const list = main.querySelector('#deadline-events');
   const status = main.querySelector('#deadline-download-status');
   const selectedButton = main.querySelector('#download-selected-deadlines');
-  const getVisible = () => sorted.filter(event => employment.value === 'both' || event.audience === 'both' || event.audience === employment.value);
+  const today = new Date().toISOString().slice(0,10);
+  const initialDate = sorted.find(event => event.date >= today)?.date || sorted.at(-1)?.date || today;
+  let monthDate = new Date(initialDate.slice(0,7) + '-01T00:00:00Z');
+  let selectedDate = '';
+  let allDates = false;
+  const filteredEntries = () => sorted.filter(event => employment.value === 'both' || event.audience === 'both' || event.audience === employment.value);
+  const monthKey = () => monthDate.toISOString().slice(0,7);
+  const getVisible = () => filteredEntries().filter(event => allDates ||
+    (selectedDate ? event.date === selectedDate : event.date.startsWith(monthKey())));
   const allButton = main.querySelector('#download-all-deadlines');
+  const calendarGrid = main.querySelector('#deadline-calendar-grid');
+  const calendarSummary = main.querySelector('#deadline-calendar-summary');
+  const allDatesToggle = main.querySelector('#deadline-show-all');
+  const monthFormat = new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+  function showCalendar() {
+    main.querySelector('#deadline-month-heading').textContent = monthFormat.format(monthDate);
+    const days = deadlineCalendarDays(monthDate.getUTCFullYear(),monthDate.getUTCMonth());
+    const events = filteredEntries();
+    const amounts = new Map();
+    for (const event of events) amounts.set(event.date,(amounts.get(event.date) || 0) + 1);
+    calendarGrid.innerHTML = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day =>
+      `<span class="deadline-weekday" aria-hidden="true">${day}</span>`).join('') +
+      days.map(date => {
+        if (!date) return '<span aria-hidden="true"></span>';
+        const count = amounts.get(date) || 0;
+        return `<button type="button" data-deadline-day="${date}" class="deadline-day${count ? ' has-deadline' : ''}${date === today ? ' is-today' : ''}" aria-pressed="${!allDates && date === selectedDate}" aria-label="${dateFormat.format(new Date(date))}, ${count} ${count === 1 ? 'deadline' : 'deadlines'}"><span>${Number(date.slice(-2))}</span>${count ? `<small>${count}</small>` : ''}</button>`;
+      }).join('');
+    allDatesToggle.setAttribute('aria-pressed',String(allDates));
+    const scopeLabel = allDates ? 'all dates' : selectedDate ? dateFormat.format(new Date(selectedDate)) : monthFormat.format(monthDate);
+    const count = getVisible().length;
+    calendarSummary.textContent = `${count} ${count === 1 ? 'deadline' : 'deadlines'} shown for ${scopeLabel}.`;
+  }
+  function changeMonth(offset) {
+    monthDate = new Date(Date.UTC(monthDate.getUTCFullYear(),monthDate.getUTCMonth() + offset,1));
+    selectedDate = '';
+    allDates = false;
+    showDates();
+  }
+  main.querySelector('#deadline-prev-month').addEventListener('click',() => changeMonth(-1));
+  main.querySelector('#deadline-next-month').addEventListener('click',() => changeMonth(1));
+  main.querySelector('#deadline-today').addEventListener('click',() => {
+    monthDate = new Date(today.slice(0,7) + '-01T00:00:00Z');
+    selectedDate = '';
+    allDates = false;
+    showDates();
+  });
+  allDatesToggle.addEventListener('click',() => {
+    allDates = !allDates;
+    selectedDate = '';
+    showDates();
+  });
+  calendarGrid.addEventListener('click',event => {
+    const button = event.target.closest('[data-deadline-day]');
+    if (!button) return;
+    selectedDate = selectedDate === button.dataset.deadlineDay ? '' : button.dataset.deadlineDay;
+    allDates = false;
+    showDates();
+    calendarGrid.querySelector(`[data-deadline-day="${button.dataset.deadlineDay}"]`)?.focus();
+  });
   main.querySelector('#personal-deadline-form').addEventListener('submit', event => {
     event.preventDefault();
     const {date, event: kind} = event.currentTarget.elements;
@@ -150,9 +228,13 @@ function renderDeadlines(code) {
     const id = `personal-${date.value}-${kind.selectedIndex}`;
     if (!sorted.some(entry => entry.id === id)) sorted.push({id,date:date.value,title:kind.value,audience:'both',detail:'Date entered by you. Confirm it with the tax authority.',source:planningSource(code).guidance});
     sorted.sort((a,b) => a.date.localeCompare(b.date));
+    monthDate = new Date(date.value.slice(0,7) + '-01T00:00:00Z');
+    selectedDate = date.value;
+    allDates = false;
     showDates();
   });
   function showDates() {
+    showCalendar();
     if (code === 'GB') {
       const contract = Object.hasOwn(ukContractProfiles, employment.value);
       main.querySelector('#uk-contract-deadlines').hidden = !contract;
@@ -165,7 +247,7 @@ function renderDeadlines(code) {
       <div><h3>${title}</h3><p>${detail}</p><div class="source-row">${ext('Official guidance',deadlineSourceUrl(source))}</div></div>
       <label class="deadline-checkbox"><input type="checkbox" value="${id}" aria-label="Select ${title}"><span>Select</span></label>
     </article>`).join('');
-    if (!getVisible().length) list.innerHTML = '<p class="description">No published dates are listed for this selection. Add a date confirmed with the authority if applicable.</p>';
+    if (!getVisible().length) list.innerHTML = '<p class="description">No dates are listed for this selection. Choose another month, show all dates, or add a confirmed date.</p>';
     allButton.disabled = !getVisible().length;
     selectedButton.disabled = true;
     status.textContent = 'Import the .ics file into your calendar. Select only the dates that apply to you.';

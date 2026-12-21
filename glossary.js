@@ -181,7 +181,7 @@ const glossaryTerms = Object.entries(glossaryGroups).flatMap(([group, entries]) 
   entries.map(([term, definition, example, source]) => ({group, term, definition, example, source}))
 ).sort((a,b) => a.term.localeCompare(b.term));
 
-function renderGlossary(initialTopic) {
+function renderGlossary(initialTopic, initialQuery = '') {
   const valuation = initialTopic === 'valuation';
   main.innerHTML = heading('Financial glossary','Look up terms used across the finance industry, from financial statements and valuation to investing, banking, risk and tax.',
     valuation ? '<a class="secondary" href="#glossary">Browse all topics</a>' : '<a class="secondary" href="#glossary/valuation">Browse valuation terms</a>') +
@@ -208,6 +208,7 @@ function renderGlossary(initialTopic) {
   const input = main.querySelector('#glossary-query');
   const topic = main.querySelector('#glossary-topic');
   if (valuation) topic.value = 'Valuation';
+  if (initialTopic === 'search') input.value = initialQuery;
   const count = main.querySelector('#glossary-count');
   const results = main.querySelector('#glossary-results');
   const pagination = main.querySelector('#glossary-pagination');

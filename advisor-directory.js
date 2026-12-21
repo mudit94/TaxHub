@@ -1,5 +1,39 @@
 // Public professional biographies and business contact details. Credentials are as stated by the source.
 // LinkedIn-only profiles can be employees or public-sector professionals. Their client availability is unconfirmed.
+function advisorMatchesQualification(person, qualification) {
+  if (!qualification) return true;
+  const title = person.title || '';
+  const referral = Boolean(person.kind) || /credential confirmation pending|unconfirmed credential/i.test(person.note || '');
+  const patterns = {
+    chartered: /chartered accountant|\b(?:CA|FCA|ACA)\b|expert.comptable/i,
+    certified: /certified (?:public |professional )?accountant|\b(?:CPA|FCPA|PMS)\b|public accountant/i,
+    acca: /\b(?:ACCA|FCCA)\b/i,
+    other: /registeraccountant|steuerberater|licensed|enrolled agent|\b(?:ICPAK|ICAB|DEC)\b/i
+  };
+  if (qualification === 'referral') return referral || !Object.values(patterns).some(pattern => pattern.test(title));
+  return !referral && Boolean(patterns[qualification]?.test(title));
+}
+
+function advisorMatchesSpecialty(person, specialty) {
+  const patterns = {
+    tax: /\b(?:tax|taxation)\b/i,
+    audit: /\bauditor?s?\b|\baudit\b/i,
+    accounting: /\b(?:accounting|accountancy|bookkeeping)\b/i,
+    business: /\b(?:financial|business|advisory|consulting|consultant)\b/i
+  };
+  return !specialty || Boolean(patterns[specialty]?.test(person.title || ''));
+}
+
+function advisorMatchesContact(person, contact) {
+  switch (contact) {
+    case 'email': return Boolean(person.email);
+    case 'linkedin': return Boolean(person.linkedin);
+    case 'both': return Boolean(person.email && person.linkedin);
+    case 'quote': return Boolean(person.email && person.quote !== false);
+    default: return true;
+  }
+}
+
 const researchedAdvisorProfiles = [
   ['DZ', 'Riad Abdallah Otsmane', 'Chartered accountant / CPA', 'Ecovis Audit Algeria', 'Algiers', 'riad.otsmane@ecovis.dz', 'https://dz.ecovis.com/contact/'],
   ['AD', 'Josep Garcia', 'Accountant and tax adviser', 'Advantia Assessors', 'Andorra la Vella', 'josepgarcia@advantia.ad', 'https://www.ggi.com/contacts/7QnLzMz2EG'],

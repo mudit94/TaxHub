@@ -5,29 +5,43 @@ import Script from 'next/script';
 
 import Header from './header';
 import { Icon } from './ui-icon';
+import { useLocale } from './locale';
 
 function Hero({ hidden }: { hidden: boolean }) {
+  const { t } = useLocale();
   return (
     <section className="hero" id="hero" hidden={hidden}>
       <div className="wrap hero-inner">
         <canvas id="globe-art" aria-hidden="true" />
         <div className="hero-copy">
-          <div className="kicker"><i data-icon="globe"><Icon name="globe" /></i> YOUR GLOBAL TAX GUIDE</div>
-          <h1>Understand taxes<br />in <em>any country.</em></h1>
-          <p>Explore how taxes work around the world, save the countries you care about, and find a local tax professional.</p>
+          <h1>{t.headline}</h1>
+          <p>{t.description}</p>
           <form id="search-form" role="search">
             <i data-icon="search"><Icon name="search" /></i>
-            <input type="search" id="search" aria-label="Search for a country" placeholder="Search for a country…" />
-            <button type="submit">Search</button>
+            <input type="search" id="search" aria-label={t.placeholder} placeholder={t.placeholder} />
+            <button type="submit">{t.search}</button>
           </form>
           <div className="quick">
-            <span>Popular searches</span>
+            <span>{t.popular}</span>
             <button data-quick="US">United States</button>
             <button data-quick="GB">United Kingdom</button>
             <button data-quick="IN">India</button>
           </div>
         </div>
       </div>
+    </section>
+  );
+}
+
+function ExploreMap({ hidden }: { hidden: boolean }) {
+  const { t } = useLocale();
+  return (
+    <section className="wrap home-map" id="home-map" hidden={hidden} aria-labelledby="home-map-title">
+      <div className="home-section-title">
+        <div><h2 id="home-map-title">{t.map}</h2><p className="description">{t.mapDescription}</p></div>
+        <a className="secondary" href="#comparison">{t.comparison}<Icon name="arrow" /></a>
+      </div>
+      <div id="home-map-content" className="panel home-map-content"></div>
     </section>
   );
 }
@@ -89,6 +103,7 @@ export default function Home() {
     <>
       <Header navigationRoute={view.navigation} favorites={view.favorites} />
       <Hero hidden={view.route !== 'explore'} />
+      <ExploreMap hidden={view.route !== 'explore'} />
       <main className="wrap" id="main"></main>
       <Footer />
       <dialog id="quote"><div id="quote-content"></div></dialog>

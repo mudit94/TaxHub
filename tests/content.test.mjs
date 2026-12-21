@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const storage = new Map();
 const context = vm.createContext({
   TextEncoder,
+  normalize: value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim(),
   localStorage: {
     getItem: key => storage.get(key),
     setItem: (key, value) => storage.set(key, value)
@@ -14,11 +15,19 @@ const context = vm.createContext({
 });
 const run = code => vm.runInContext(code, context);
 for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
-  'filing', 'deadlines', 'scenarios', 'moving', 'chat-content']) {
+  'filing', 'deadlines', 'scenarios', 'moving', 'global-search', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
 run("const byCode = new Map(countries.map(country => [country.code, country]));");
 const evaluate = code => JSON.parse(JSON.stringify(run(code)));
+
+test('global search finds country, tool, financial term and advisor deep links', () => {
+  assert.equal(run('globalSearchResults("Malaysia")[0].path'),'country/MY');
+  assert.ok(run('globalSearchResults("Compare countries").some(entry => entry.path === "comparison")'));
+  assert.ok(run('globalSearchResults("EBITDA").some(entry => entry.path.startsWith("glossary/search/"))'));
+  assert.ok(run('globalSearchResults("Marul Chandak").some(entry => entry.path.startsWith("advisors/GB/"))'));
+  assert.equal(run('globalSearchResults("not-a-real-search-term").length'),0);
+});
 
 test('tax savings guidance covers every country and keeps country-specific source links', () => {
   assert.equal(run('countries.every(country => savingsOptionsFor(country).length > 0)'), true);
@@ -41,6 +50,24 @@ test('advisor contacts use supported jurisdictions and distinguish sourced profi
   assert.ok(entries.some(person => person.country === 'MY' && person.linkedin && person.email));
   assert.ok(entries.some(person => person.country === 'NR' && person.linkedin && person.quote === false));
   assert.ok(entries.some(person => person.country === 'KP' && person.kind === 'regional'));
+});
+
+test('advisor filters distinguish reported credentials from referrals and contact availability', () => {
+  assert.equal(run('advisorMatchesQualification({title:"Chartered accountant", kind:"network"},"chartered")'),false);
+  assert.equal(run('advisorMatchesQualification({title:"Chartered accountant"},"chartered")'),true);
+  assert.equal(run('advisorMatchesQualification({title:"Accountant", note:"Professional credential confirmation pending."},"referral")'),true);
+  assert.equal(run('advisorMatchesContact({email:"a@example.org", linkedin:"example"},"both")'),true);
+  assert.equal(run('advisorMatchesContact({email:"a@example.org", quote:false},"quote")'),false);
+  assert.equal(run('advisorMatchesSpecialty({title:"Personal tax advisory"},"tax")'),true);
+});
+
+test('savings checklist categories and calendar grid preserve applicable data', () => {
+  assert.deepEqual(evaluate('savingsEntryCategories(["all","Review pension and medical insurance"])'),['retirement','health']);
+  const dates = evaluate('deadlineCalendarDays(2028,1)');
+  assert.equal(dates.length,30);
+  assert.equal(dates[0],null);
+  assert.equal(dates[1],'2028-02-01');
+  assert.equal(dates.at(-1),'2028-02-29');
 });
 
 test('progressive bands charge only income within each band', () => {

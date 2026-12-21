@@ -271,8 +271,7 @@ function savingsComparison(model, inputs, total, amount) {
     const {incomeTax, contribution} = model.calculate(options);
     return incomeTax + contribution;
   };
-  const baseline = liability({...inputs, expenses:0, pension:0, tradingAllowance:false, itemized:0,
-    indiaDeductions:0, standardWorkDeduction:false, extraDeductions:0});
+  const baseline = calculatorBaselineLiability(model,inputs);
   const savings = Math.max(0, Math.round((baseline - total) * 100) / 100);
   let regimeComparison = '';
   if (model.currency === 'INR') {
@@ -294,6 +293,12 @@ function savingsComparison(model, inputs, total, amount) {
     </dl>
     ${regimeComparison}
   </section>`;
+}
+
+function calculatorBaselineLiability(model,inputs) {
+  const {incomeTax,contribution} = model.calculate({...inputs,expenses:0,pension:0,tradingAllowance:false,itemized:0,
+    indiaDeductions:0,standardWorkDeduction:false,extraDeductions:0});
+  return incomeTax + contribution;
 }
 
 function paymentComparison(model, selfEmployed, paidValue, incomeTax, contribution, amount) {
@@ -376,7 +381,7 @@ function renderCalculator(code) {
     </section><section class="panel calc-results" aria-live="polite" aria-atomic="true" id="tax-results">
       <h2>Your estimate</h2><p>Enter your income and any eligible amounts to see your annual tax and potential savings.</p>
     </section></div>
-    <section class="panel directory"><h2>Scope and official sources</h2><p>${model.limits}</p>
+    <section class="panel directory"><h2>Scope and official sources</h2>${taxSourceMarkup(taxSourceInfo(model,null))}<p>${model.limits}</p>
       <div class="actions">${model.sources.map(source => ext(...source)).join('')}<a class="text-link" href="#glossary">Look up a financial term ${icon('arrow')}</a>${code === 'GB' ? ir35Link() : ''}</div>
     </section>`;
 
@@ -469,6 +474,9 @@ function renderCalculator(code) {
       </dl>
       ${paymentComparison(model, inputs.selfEmployed, fields.taxPaid.value, incomeTax, contribution, amount)}
       ${savingsComparison(model, inputs, total, amount)}`;
+    mountTaxBreakdown(results,{gross,incomeTax,contribution,expenses,pension,afterTax},amount);
+    rememberTaxCalculation({code,year:model.year,currency:model.currency,gross,tax:total,afterTax,
+      savings:Math.max(0,calculatorBaselineLiability(model,inputs)-total)});
     mountScenarioSave(results, code, inputs, {total, afterTax, incomeTax, contribution});
   });
 }
@@ -524,7 +532,8 @@ function renderLocalRateCalculator(code) {
     : 'A reliable annual local-currency schedule is not available for this country yet. Enter the applicable tax year and official bands.';
   main.innerHTML = heading('Salary tax calculator',`Calculate an estimate for ${country.name} using its local tax rules.`, `<div class="actions">${savingsLink(code)}${filingChecklistLink(code)}</div>`) +
     `<div class="calc-layout"><section class="panel"><h2>Income details</h2>
-      <p class="description" id="local-schedule-note">${referenceDescription}${preset.reviewed ? ` Reference review date: ${preset.reviewed}.` : ''}</p>
+      <div id="local-source-status">${taxSourceMarkup(taxSourceInfo(null,preset))}</div>
+      <p class="description" id="local-schedule-note">${referenceDescription}</p>
       <form id="local-tax-form" class="calc-fields">
         ${calculatorCountryPicker(code)}
         <label>Currency<select name="currency" required>${currencyCodes.map(currency => `<option value="${currency}"${currency === country.currency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
@@ -575,6 +584,10 @@ function renderLocalRateCalculator(code) {
       target.textContent = taxBandLabel(incomeTaxBand(taxable,bands),amount);
     } catch { target.textContent = 'Enter valid annual bands to see your rate'; }
   }
+  function refreshLocalSource() {
+    const manual = fields.taxYear.value !== preset.year || fields.currency.value !== preset.currency || fields.bands.value.trim() !== presetBands.trim() || (preset.salaryOnly && fields.employment.value === 'self');
+    main.querySelector('#local-source-status').innerHTML = taxSourceMarkup(taxSourceInfo(null,manual ? {...preset,year:undefined} : preset,manual));
+  }
   main.querySelector('#calculator-country').addEventListener('change',event => location.hash = 'calculator/' + event.target.value);
   form.addEventListener('input',event => {
     fields.bands.setCustomValidity('');
@@ -593,6 +606,7 @@ function renderLocalRateCalculator(code) {
     if (fields.reviewedRates && ['bands','taxYear','currency','employment'].includes(event.target.name)) fields.reviewedRates.checked = false;
     refreshReliefValues();
     refreshLocalBand();
+    refreshLocalSource();
     results.innerHTML = initialResults;
   });
   main.querySelector('#reset-local-reliefs').addEventListener('click',() => {
@@ -603,11 +617,12 @@ function renderLocalRateCalculator(code) {
       if (fields.currency.value !== preset.currency || fields.taxYear.value !== preset.year) {
         if (fields.bands.value === presetBands) fields.bands.value = '';
       } else if (!fields.bands.value && !(preset.salaryOnly && fields.employment.value === 'self')) fields.bands.value = presetBands;
-      refreshReliefValues(); refreshLocalBand();
+      refreshReliefValues(); refreshLocalBand(); refreshLocalSource();
     });
   }
   refreshReliefValues();
   refreshLocalBand();
+  refreshLocalSource();
   form.addEventListener('submit',event => {
     event.preventDefault();
     const gross = Number(fields.income.value)*(fields.frequency.value === 'monthly' ? 12 : 1);
@@ -625,5 +640,8 @@ function renderLocalRateCalculator(code) {
     results.innerHTML = `<h2>Your estimate</h2><p>Estimated annual income tax using the displayed rates</p><div class="calc-total">${amount.format(incomeTax)}</div>
       <dl><div><dt>Gross annual income</dt><dd>${amount.format(gross)}</dd></div><div><dt>Work or standard deduction used</dt><dd>${amount.format(Math.min(gross,eligibleExpenses))}</dd></div><div><dt>Other allowances and deductions</dt><dd>${amount.format(deductions)}</dd></div><div><dt>Taxable income</dt><dd>${amount.format(taxable)}</dd></div><div><dt>Marginal income tax band</dt><dd>${taxBandLabel(incomeTaxBand(taxable,bands),amount)}</dd></div><div><dt>Tax credits or rebates entered</dt><dd>${amount.format(credits)}</dd></div><div><dt>Income tax</dt><dd>${amount.format(incomeTax)}</dd></div><div class="calc-net"><dt>After income tax and entered expenses</dt><dd>${amount.format(afterTax)}</dd></div><div><dt>Monthly equivalent</dt><dd>${amount.format(afterTax/12)}</dd></div></dl>
       ${paymentComparison({payments:{}},fields.employment.value==='self',fields.taxPaid.value,incomeTax,0,amount)}${localSavingsComparison(baseline,incomeTax,bands,amount)}`;
+    mountTaxBreakdown(results,{gross,incomeTax,contribution:0,expenses,pension:0,afterTax},amount);
+    rememberTaxCalculation({code,year:fields.taxYear.value,currency:fields.currency.value,gross,tax:incomeTax,afterTax,
+      savings:Math.max(0,baseline-incomeTax)});
   });
 }

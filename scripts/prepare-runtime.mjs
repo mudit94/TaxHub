@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 // the individual tools are progressively migrated to React components.
 const scripts = [
   'data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35',
-  'calculator', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
-  'filing', 'deadlines', 'scenarios', 'moving', 'quotes', 'app', 'chat-content', 'chat'
+  'calculator', 'comparison', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
+  'filing', 'deadlines', 'scenarios', 'moving', 'quotes', 'global-search', 'homepage-ui', 'app', 'chat-content', 'chat'
 ];
 const sources = await Promise.all(scripts.map(name =>
   readFile(new URL(`../${name}.js`, import.meta.url), 'utf8')

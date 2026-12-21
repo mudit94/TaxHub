@@ -172,6 +172,22 @@ function savingsLink(code) {
   return `<a class="secondary" href="#savings/${code}">Tax savings ${icon('arrow')}</a>`;
 }
 
+const savingsCategories = [
+  ['retirement','Pension & retirement',/pension|retirement|annuity|superannuation|provident|401k|rrsp/i],
+  ['health','Healthcare & insurance',/health|medical|disability|insurance|disab/i],
+  ['education','Education & childcare',/education|school|childcare|training|student/i],
+  ['housing','Housing & property',/housing|home|rent|property|mortgage/i],
+  ['investment','Investment & donations',/investment|savings account|charity|donat|gift|capital gain/i],
+  ['work','Employment & business',/salary|payroll|employment|employee|business|work|profession|ir35|contractor|trade|expense/i],
+  ['personal','Personal & family',/personal|family|dependent|dependant|spouse|child|resident|allowance|threshold/i]
+];
+
+function savingsEntryCategories(entry) {
+  const title = entry[1];
+  const tags = savingsCategories.filter(([, , pattern]) => pattern.test(title)).map(([key]) => key);
+  return tags.length ? tags : ['other'];
+}
+
 function renderSavings(code) {
   const country = byCode.get(code);
   const entries = savingsOptionsFor(country);
@@ -183,22 +199,66 @@ function renderSavings(code) {
       <p>Calculator tax year <strong>${year}</strong></p>
     </section>
     <p class="description">Country-specific measures and eligibility checks. Source periods are shown where available. Verify historical or proposed rules and current limits before entering amounts.</p>
+    <section class="panel savings-checklist-toolbar" aria-label="Tax savings checklist">
+      <div><h2>My savings checklist</h2><p class="description">Mark measures you have reviewed. Your checklist is saved on this device.</p></div>
+      <div class="savings-checklist-progress"><progress id="savings-progress" value="0" max="${entries.length}" aria-label="Measures reviewed"></progress><span id="savings-progress-label" role="status"></span></div>
+      <label>Category<select id="savings-category"><option value="">All categories</option>${[...savingsCategories.map(([key,label]) => [key,label]),['other','Other reliefs']].map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
+      <label class="savings-review-toggle"><input type="checkbox" id="savings-unreviewed"> Show unreviewed only</label>
+    </section>
     <div class="grid savings-grid" id="savings-options" aria-live="polite"></div>
-    <section class="panel directory"><h2>Check what you can claim</h2><p>Use the official links to check eligibility, limits and records for each measure. The salary calculator covers the items listed in its scope. For other deductions or credits, use the authority’s filing guidance or ask a local tax professional.</p><div class="actions"><a href="#advisors/${code}" class="text-link">Find a tax professional ${icon('arrow')}</a>${code === 'GB' ? ir35Link() : ''}</div></section>`;
+    <section class="panel directory"><h2>Check what you can claim</h2><p>Use the linked sources to check eligibility, limits and records for each measure. The salary calculator covers the items listed in its scope. For other deductions or credits, use the authority’s filing guidance or ask a local tax professional.</p><div class="actions"><a href="#advisors/${code}" class="text-link">Find a tax professional ${icon('arrow')}</a>${code === 'GB' ? ir35Link() : ''}</div></section>`;
 
   const employment = main.querySelector('#savings-employment');
   const options = main.querySelector('#savings-options');
+  const category = main.querySelector('#savings-category');
+  const unreviewed = main.querySelector('#savings-unreviewed');
+  const storageKey = 'taxhub-savings-reviewed-' + code;
+  const reviewKey = entry => entry[0] + ':' + entry[1];
+  let reviewed = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (Array.isArray(saved)) reviewed = new Set(saved.filter(value => typeof value === 'string'));
+  } catch { /* Storage may be unavailable. */ }
+  function updateProgress() {
+    const done = entries.filter(entry => reviewed.has(reviewKey(entry))).length;
+    main.querySelector('#savings-progress').value = done;
+    main.querySelector('#savings-progress-label').textContent = `${done} of ${entries.length} reviewed`;
+  }
   function showOptions() {
-    options.innerHTML = entries.filter(([audience]) =>
-      employment.value === 'all' || audience === 'all' || audience === employment.value
-    ).map(([audience,title,details,url,label,limit,period]) => `<article class="card savings-card">
+    const visible = entries.map((entry,index) => ({entry,index})).filter(({entry}) =>
+      (employment.value === 'all' || entry[0] === 'all' || entry[0] === employment.value) &&
+      (!category.value || savingsEntryCategories(entry).includes(category.value)) &&
+      (!unreviewed.checked || !reviewed.has(reviewKey(entry)))
+    );
+    options.innerHTML = visible.map(({entry,index}) => {
+      const [audience,title,details,url,label,limit,period] = entry;
+      const tags = savingsEntryCategories(entry).map(key => savingsCategories.find(([id]) => key === id)?.[1] || 'Other reliefs');
+      return `<article class="card savings-card">
+      <div class="savings-category-tags">${tags.map(tag => `<span>${tag}</span>`).join('')}</div>
       <span class="savings-audience">${savingsAudiences[audience]}</span>
       <h3>${title}</h3>
       ${limit ? `<dl class="savings-measure"><div><dt>Eligibility</dt><dd>${details}</dd></div><div><dt>Applicable limit or restriction</dt><dd>${limit}</dd></div><div><dt>Source period</dt><dd>${period}</dd></div></dl>` : `<p>${details}</p>`}
       <div class="source-row">${ext(label || 'Official guidance',url)}</div>
-    </article>`).join('');
+      <label class="savings-review-toggle"><input type="checkbox" data-savings-review="${index}" ${reviewed.has(reviewKey(entry)) ? 'checked' : ''}> Reviewed</label>
+    </article>`;
+    }).join('') || '<div class="empty"><h3>No matching measures</h3><p>Choose another category or employment type, or show reviewed measures.</p></div>';
+    updateProgress();
   }
   employment.addEventListener('change', showOptions);
+  category.addEventListener('change', showOptions);
+  unreviewed.addEventListener('change', showOptions);
+  options.addEventListener('change', event => {
+    const checkbox = event.target.closest('[data-savings-review]');
+    if (!checkbox) return;
+    const entry = entries[Number(checkbox.dataset.savingsReview)];
+    if (!entry) return;
+    const key = reviewKey(entry);
+    if (checkbox.checked) reviewed.add(key);
+    else reviewed.delete(key);
+    try { localStorage.setItem(storageKey,JSON.stringify([...reviewed])); } catch { /* Keep in-memory progress. */ }
+    if (unreviewed.checked) showOptions();
+    else updateProgress();
+  });
   main.querySelector('#savings-country').addEventListener('change', event => location.hash = 'savings/' + event.target.value);
   showOptions();
 }

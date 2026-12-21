@@ -7,6 +7,10 @@ import '../scenarios.css';
 import '../moving.css';
 import '../quotes.css';
 import '../chat.css';
+import '../navigation-ui.css';
+import '../homepage.css';
+import '../comparison.css';
+import '../feature-discovery.css';
 
 export const metadata: Metadata = {
   title: 'TaxHub — Explore taxes by country',

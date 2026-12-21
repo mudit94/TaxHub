@@ -1,0 +1,17 @@
+.advisor-filter-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;grid-column:1/-1}
+.advisor-filter-footer button{flex-shrink:0}
+.savings-checklist-toolbar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px 24px;align-items:end;margin:14px 0 20px}
+.savings-checklist-toolbar h2{font-size:18px;margin-bottom:4px}
+.savings-checklist-progress{display:grid;gap:7px;align-self:center}
+.savings-checklist-progress progress{width:100%;height:10px;accent-color:var(--blue);border:0}
+.savings-checklist-progress span{color:var(--muted);font-size:13px}
+.savings-review-toggle{display:flex!important;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--ink);cursor:pointer}
+.savings-review-toggle input{width:auto!important;accent-color:var(--blue);margin:0}
+.savings-card .savings-review-toggle{margin-top:8px;padding-top:10px;border-top:1px solid var(--line);width:100%}
+.savings-review-toggle:has(input:checked){color:var(--blue)}
+.savings-category-tags{display:flex;flex-wrap:wrap;gap:5px}
+.savings-category-tags span{border:1px solid var(--line);color:var(--muted);padding:2px 7px;border-radius:6px;font-size:11px}
+@media(max-width:620px){
+  .advisor-filter-footer{align-items:stretch;flex-direction:column}
+  .savings-checklist-toolbar{grid-template-columns:1fr;gap:12px}
+}
