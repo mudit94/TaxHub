@@ -28,6 +28,8 @@ Open [http://127.0.0.1:8766](http://127.0.0.1:8766). Stop the server with Ctrl+C
 
 The chatbot works with local content retrieval by default. To enable generated answers, set `OPENAI_API_KEY` in the server environment and optionally set `OPENAI_MODEL`, then restart the server. Use a model available to your API account. Never place API keys in browser code or commit them.
 
+To enable Open Exchange Rates in the salary comparator, add `OPEN_EXCHANGE_RATES_APP_ID` to the server or Netlify environment. The free USD-based plan is sufficient for cross-currency rates. TaxHub caches the rate table and falls back to Frankfurter when the provider is unavailable.
+
 For example, on PowerShell set the current session's environment using a secure secret entry mechanism before starting the server. The default configured model identifier is defined in `chat-api.mjs`.
 
 With generation enabled, the chatbot sends the question and selected public TaxHub passages to the OpenAI API. Avoid including sensitive personal information in questions. Saved scenarios and quotes use browser local storage.

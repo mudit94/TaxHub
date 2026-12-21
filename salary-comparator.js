@@ -67,7 +67,7 @@ function renderSalaryComparator(code) {
     <form class="salary-comparator-form" id="salary-comparator-form">
       <section class="panel salary-settings"><label>Comparison currency<select name="baseCurrency">${salaryCurrencies.map(currency => `<option value="${currency}"${currency === initialCurrency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
         <label>Sensitivity change (%)<input name="sensitivity" type="number" min="1" max="50" step="1" value="10" required><small>Test changes to salary, rent and exchange rates.</small></label>
-        <div><button type="button" class="secondary" id="salary-fetch-rates">Get reference exchange rates</button><p class="description">Automatic rates use <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a>. Open Google Finance for each currency pair and enter its displayed rate if preferred.</p></div>
+        <div><button type="button" class="secondary" id="salary-fetch-rates">Get reference exchange rates</button><p class="description">Automatic rates use <a class="text-link" href="https://openexchangerates.org/" target="_blank" rel="noopener noreferrer">Open Exchange Rates</a> when available, with <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a> as a fallback. You can also check Google Finance and enter a rate manually.</p></div>
       </section>
       <div class="salary-offers" id="salary-offers">${salaryOfferMarkup(0,initialCode)}${salaryOfferMarkup(1,initialCode)}</div>
       <div class="salary-form-actions"><button type="button" class="secondary" id="salary-add-offer">+ Add another offer</button><button type="submit" class="primary">${icon('calculator')} Compare job offers</button><p class="description" role="status" id="salary-form-status"></p></div>
@@ -252,14 +252,26 @@ function renderSalaryComparator(code) {
     status.textContent = 'Fetching reference exchange rates…';
     const cards = offerCards();
     const pairs = [...new Set(cards.map(card => byCode.get(field(card,'code').value).currency).filter(currency => currency !== base))];
+    let openRates = null;
+    if (pairs.length) {
+      try {
+        const response = await fetch('/api/exchange-rates',{signal:AbortSignal.timeout(10000)});
+        if (response.ok) openRates = await response.json();
+      } catch { /* Frankfurter remains available. */ }
+    }
     const rates = await Promise.all(pairs.map(async currency => {
       const key = `${currency}/${base}`;
+      const quote = openRates?.rates?.[base] / openRates?.rates?.[currency];
+      if (Number.isFinite(quote) && quote > 0 && Number.isFinite(openRates?.timestamp)) {
+        return [currency,{rate:quote, date:new Date(openRates.timestamp * 1000).toISOString().slice(0,16).replace('T',' ')+' UTC', source:'Open Exchange Rates'}];
+      }
       if (salaryRateCache.has(key)) return [currency,salaryRateCache.get(key)];
       try {
         const response = await fetch(`https://api.frankfurter.dev/v2/rate/${encodeURIComponent(currency)}/${encodeURIComponent(base)}`,{signal:AbortSignal.timeout(10000)});
         if (!response.ok) return [currency,null];
         const data = await response.json();
         if (data.base !== currency || data.quote !== base || !Number.isFinite(data.rate) || data.rate <= 0) return [currency,null];
+        data.source = 'Frankfurter';
         salaryRateCache.set(key,data);
         return [currency,data];
       } catch { return [currency,null]; }
@@ -274,7 +286,7 @@ function renderSalaryComparator(code) {
       const data = byCurrency.get(currency);
       if (data) {
         field(card,'exchangeRate').value = String(data.rate);
-        card.querySelector('[data-exchange-status]').textContent = `Reference rate dated ${data.date}.`;
+        card.querySelector('[data-exchange-status]').textContent = `${data.source || 'Frankfurter'} reference rate · ${data.date}.`;
       } else card.querySelector('[data-exchange-status]').textContent = 'Reference rate unavailable. Enter your own rate.';
     }
     status.textContent = rates.some(([,value]) => !value) ? 'Some reference rates were unavailable. Enter rates manually where needed.' : 'Reference rates updated.';
