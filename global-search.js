@@ -144,7 +144,7 @@ function initializeGlobalSearch() {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         selectActive(event.key === 'ArrowDown' ? (active + 1) % entries.length : (active <= 0 ? entries.length - 1 : active - 1));
-      } else if (event.key === 'Enter' && (active >= 0 || !floating)) {
+      } else if (event.key === 'Enter' && (active >= 0 || !floating || entries[0].category !== 'Country')) {
         event.preventDefault();
         event.stopPropagation();
         choose(entries[Math.max(0,active)]);

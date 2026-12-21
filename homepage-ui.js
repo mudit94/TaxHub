@@ -12,6 +12,8 @@ function homeTaxBand(code) {
   if (!country) return { label:'Unavailable', level:'unknown' };
   const preset = localTaxPreset(country);
   const rates = preset.bands.map(band => Number(band[1])).filter(Number.isFinite);
+  const guideRate = guides[code]?.rates[0];
+  if (!rates.length && /^\d+(\.\d+)?%$/.test(guideRate || '')) rates.push(parseFloat(guideRate));
   if (!rates.length) return { label:'Unavailable', level:'unknown' };
   const top = Math.max(...rates);
   return { label:`${top}%`, level:top < 15 ? 'low' : top < 35 ? 'mid' : 'high' };

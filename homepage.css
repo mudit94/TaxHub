@@ -63,6 +63,8 @@
   [data-theme=dark] .mobile-bottom-nav a[aria-current="page"]{background:var(--well)}
   .mobile-bottom-nav svg{width:21px;height:21px}
   body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  #nl-badge-frame{bottom:calc(64px + env(safe-area-inset-bottom)) !important}
+  body:has(#nl-badge-frame) #chat{--chat-bottom:calc(126px + env(safe-area-inset-bottom))}
   .map-regions{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
