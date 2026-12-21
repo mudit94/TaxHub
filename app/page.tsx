@@ -8,7 +8,8 @@ import { Icon } from './ui-icon';
 import { useLocale } from './locale';
 
 function Hero({ hidden }: { hidden: boolean }) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const countryNames = new Intl.DisplayNames(locale, { type: 'region' });
   return (
     <section className="hero" id="hero" hidden={hidden}>
       <div className="wrap hero-inner">
@@ -23,9 +24,9 @@ function Hero({ hidden }: { hidden: boolean }) {
           </form>
           <div className="quick">
             <span>{t.popular}</span>
-            <button data-quick="US">United States</button>
-            <button data-quick="GB">United Kingdom</button>
-            <button data-quick="IN">India</button>
+            <button data-quick="US">{countryNames.of('US')}</button>
+            <button data-quick="GB">{countryNames.of('GB')}</button>
+            <button data-quick="IN">{countryNames.of('IN')}</button>
           </div>
         </div>
       </div>

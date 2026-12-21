@@ -93,3 +93,5 @@
   .locale-control select{max-width:67px}
   .refreshed-header .brand{font-size:18px}
 }
+.translation-progress{display:flex;justify-content:center;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--surface,#fff);color:var(--muted);font-size:13px;text-align:center}
+.translation-progress[hidden]{display:none}

@@ -218,7 +218,9 @@ function renderGlossary(initialTopic, initialQuery = '') {
     const words = normalize(input.value).split(/\s+/).filter(Boolean);
     const terms = glossaryTerms.filter(entry => {
       if (topic.value && entry.group !== topic.value) return false;
-      const content = normalize(`${entry.term} ${entry.definition}${entry.term.startsWith('IR35') ? ' ir65' : ''}`);
+      const title = typeof translatedSearchText === 'function' ? translatedSearchText(entry.term) : entry.term;
+      const definition = typeof translatedSearchText === 'function' ? translatedSearchText(entry.definition) : entry.definition;
+      const content = normalize(`${title} ${definition}${entry.term.startsWith('IR35') ? ' ir65' : ''}`);
       return words.every(word => content.includes(word));
     });
     const pageCount = Math.max(1, Math.ceil(terms.length / pageSize));

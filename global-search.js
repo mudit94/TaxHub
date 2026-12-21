@@ -33,8 +33,9 @@ function globalSearchResults(query, index = globalSearchEntries()) {
   if (!words.length) return [];
   const exact = words.join(' ');
   return index.map(entry => {
+    const localized = typeof translatedSearchText === 'function' ? translatedSearchText(entry.title) : entry.title;
     const title = normalize(entry.title);
-    const content = normalize([entry.title,entry.description,entry.terms].join(' '));
+    const content = normalize([localized,entry.description,entry.terms].join(' '));
     if (!words.every(word => content.includes(word))) return null;
     const score = title === exact ? 100 : title.startsWith(exact) ? 70 : title.includes(exact) ? 50 : 20;
     return {entry,score};

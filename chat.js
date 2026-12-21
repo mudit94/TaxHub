@@ -73,6 +73,7 @@
     log.append(bubble);
     for (const label of prompts) {
       const button = document.createElement('button');
+      button.dataset.question = label;
       button.textContent = label;
       log.append(button);
     }
@@ -91,7 +92,7 @@
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({question, country: country?.name, sources}),
+        body: JSON.stringify({question, country: country?.name, sources, locale:document.documentElement.dataset.locale || 'en'}),
         signal: AbortSignal.timeout(15000)
       });
       if (!response.ok) throw new Error('Generation unavailable');
@@ -99,6 +100,7 @@
       const links = [...new Set(citations)].map(index => sources[index])
         .filter(Boolean).map(source => [source.title, source.path]);
       if (!answer || !links.length) throw new Error('Missing grounded answer');
+      bubble.dataset.noTranslate = 'true';
       fillBubble(bubble, answer, links);
     } catch {
       fillBubble(bubble, fallback, fallbackLinks);
@@ -304,7 +306,7 @@
   panel.onkeydown = event => { if (event.key === 'Escape') show(false); };
   log.onclick = event => {
     if (event.target.closest('a')) show(false);
-    if (event.target.matches('button')) ask(event.target.textContent);
+    if (event.target.matches('button')) ask(event.target.dataset.question || event.target.textContent);
   };
   form.onsubmit = event => { event.preventDefault(); ask(input.value.trim()); };
 })();

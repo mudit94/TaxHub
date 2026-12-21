@@ -33,8 +33,8 @@ let activeQuote = null;
 const ext = (label, url) => `<a class="text-link" href="${url}" target="_blank" rel="noopener noreferrer">${label} ${icon('external')}</a>`;
 const flag = (country) => `<span class="flag" aria-hidden="true">${country.code}<img src="https://flagcdn.com/w80/${country.code.toLowerCase()}.png" alt=""></span>`;
 const bookmark = ({code,name}, withText = false) => `<button class="${withText ? 'secondary' : 'icon-btn'}" type="button" data-bookmark="${code}" aria-label="${favorites.has(code) ? 'Remove' : 'Save'} ${name} ${favorites.has(code) ? 'from' : 'to'} favorites" aria-pressed="${favorites.has(code)}">${icon('bookmark')}${withText ? (favorites.has(code) ? 'Saved' : 'Save country') : ''}</button>`;
-const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
-const matches = (country, query) => normalize(country.name).includes(query) || normalize(country.aliases).includes(query) || country.code.toLowerCase() === query;
+const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}\p{M} ]/gu,'').trim();
+const matches = (country, query) => normalize(typeof translatedSearchText === 'function' ? translatedSearchText(country.name) : country.name).includes(query) || normalize(country.aliases).includes(query) || country.code.toLowerCase() === query;
 function card(country) {
   const guide = guides[country.code];
   const rates = guide ? `<div class="rates">${guide.rates.map((rate,index) => `<div><strong>${rate}</strong><small>${['Income tax','Corporate tax','VAT / Sales tax'][index]}</small></div>`).join('')}</div>` : '';
@@ -286,7 +286,9 @@ search.addEventListener('input', () => { countryPage = 1; renderExplore(); });
 document.querySelector('#search-form').addEventListener('submit', event => {
   event.preventDefault();
   const query = normalize(search.value);
-  const exact = query && countries.find(country => normalize(country.name) === query || country.code.toLowerCase() === query || normalize(country.aliases) === query);
+  const exact = query && countries.find(country => normalize(country.name) === query ||
+    (typeof immediateTranslation === 'function' && normalize(immediateTranslation(translationLocale(),country.name) || country.name) === query) ||
+    country.code.toLowerCase() === query || normalize(country.aliases) === query);
   if (exact) location.hash = 'country/' + exact.code;
   else main.scrollIntoView({block:'start'});
 });
