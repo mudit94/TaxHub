@@ -30,6 +30,10 @@ The chatbot works with local content retrieval by default. To enable generated a
 
 To enable Open Exchange Rates in the salary comparator, add `OPEN_EXCHANGE_RATES_APP_ID` to the server or Netlify environment. The free USD-based plan is sufficient for cross-currency rates. TaxHub caches the rate table and falls back to Frankfurter when the provider is unavailable.
 
+### Browser regression tests
+
+Run `npx playwright install chromium`, `npm run build`, and `npm run test:e2e` to test the production build on desktop and mobile Chromium. GitHub Actions runs the same suite and uploads an HTML report with screenshots and traces for failures. The browser tests mock exchange-rate and chatbot endpoints so no API credentials or network quota are required.
+
 For example, on PowerShell set the current session's environment using a secure secret entry mechanism before starting the server. The default configured model identifier is defined in `chat-api.mjs`.
 
 With generation enabled, the chatbot sends the question and selected public TaxHub passages to the OpenAI API. Avoid including sensitive personal information in questions. Saved scenarios and quotes use browser local storage.

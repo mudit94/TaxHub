@@ -1,0 +1,203 @@
+import {test, expect} from '@playwright/test';
+
+test.beforeEach(async ({page}) => {
+  await page.route('https://**/*', route => route.abort());
+  await page.route('**/api/chat', route => route.fulfill({json:{enabled:false}}));
+});
+
+test('browse, paginate, search and persist a favorite country', async ({page}) => {
+  await page.goto('/#explore');
+  await page.getByRole('button',{name:'View all countries'}).click();
+  await expect(page.locator('#country-page-status')).toContainText('Page 1');
+  await expect(page.locator('#main .grid > article')).toHaveCount(12);
+  await page.getByRole('button',{name:'Next page',exact:true}).click();
+  await expect(page.locator('#country-page-status')).toContainText('Page 2');
+  await page.locator('#country-page-size').selectOption('24');
+  await expect(page.locator('#main .grid > article')).toHaveCount(24);
+  await page.getByRole('button',{name:'Search TaxHub'}).click();
+  await page.locator('#global-search-query').fill('India');
+  await page.getByRole('option').filter({has:page.getByText('India',{exact:true})}).first().click();
+  await expect(page).toHaveURL(/#country\/IN$/);
+  await expect(page.getByRole('heading',{name:'India',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Save India to favorites'}).click();
+  await page.goto('/#saved');
+  await expect(page.getByRole('link',{name:'India',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Remove India from favorites'})).toBeVisible();
+});
+
+test('India tax calculator handles salary in lakhs, rebate, marginal band and saved scenarios', async ({page}) => {
+  await page.goto('/#calculator/IN');
+  const form = page.locator('#tax-form');
+  const results = page.locator('#tax-results');
+  const incomeTax = results.locator('dl > div').filter({has:page.getByText('Income tax',{exact:true})}).locator('dd');
+  await form.locator('[name=incomeUnit]').selectOption('lakh');
+  await form.locator('[name=income]').fill('12');
+  await form.getByRole('button',{name:'Calculate tax and savings'}).click();
+  await expect(incomeTax).toHaveText(/₹\s*0\.00/);
+  await form.locator('[name=income]').fill('24');
+  await expect(page.locator('#current-tax-band')).toContainText('25%');
+  await form.getByRole('button',{name:'Calculate tax and savings'}).click();
+  await expect(incomeTax).toHaveText(/₹\s*2,92,500\.00/);
+  await expect(results.getByText('Salary standard deduction',{exact:true})).toBeVisible();
+  await results.getByRole('textbox',{name:'Scenario name'}).fill('India offer');
+  await results.getByRole('button',{name:'Save scenario'}).click();
+  await expect(results.getByText('Scenario saved.')).toBeVisible();
+  await results.getByRole('link',{name:'Compare saved scenarios'}).click();
+  await expect(page.getByText('India offer',{exact:true}).first()).toBeVisible();
+});
+
+test('UK IR35 and other country calculator defaults update', async ({page}) => {
+  await page.goto('/#calculator/GB');
+  await page.locator('[name=employment]').selectOption('outside');
+  await expect(page.locator('#uk-contract-scope')).toBeVisible();
+  await expect(page.locator('[name=salaryOnly]')).toBeVisible();
+  await expect(page.locator('[name=salaryOnly]')).toHaveAttribute('required','');
+  await page.locator('[name=employment]').selectOption('umbrella');
+  await expect(page.locator('#uk-umbrella-tool')).toBeVisible();
+  await page.locator('#calculator-country').selectOption('SG');
+  await expect(page).toHaveURL(/#calculator\/SG$/);
+  await expect(page.locator('#income-label')).toContainText('SGD');
+  await page.locator('#calculator-country').selectOption('KE');
+  await expect(page).toHaveURL(/#calculator\/KE$/);
+  await expect(page.locator('[name=currency]')).toHaveValue('KES');
+  await expect(page.locator('[name=taxYear]')).not.toHaveValue('');
+  await expect(page.locator('[name=bands]')).not.toHaveValue('');
+  await page.locator('[name=income]').fill('1200000');
+  await page.getByRole('button',{name:'Calculate tax and savings'}).click();
+  await expect(page.locator('#tax-results').getByText('Taxable income',{exact:true})).toBeVisible();
+});
+
+test('salary comparator fills live-reference rates and expenses, supports overrides and compares offers', async ({page}) => {
+  let rateRequests = 0;
+  await page.route('**/api/exchange-rates', async route => {
+    rateRequests++;
+    await route.fulfill({json:{base:'USD',timestamp:1700000000,rates:{USD:1,GBP:0.8,INR:80,SGD:1.35}}});
+  });
+  await page.goto('/#salary-comparator');
+  const cards = page.locator('.salary-offer');
+  const current = cards.nth(0);
+  const offer = cards.nth(1);
+  const rate = offer.locator('[name=exchangeRate]');
+  await expect(current.locator('[name=exchangeRate]')).toHaveValue('1');
+  await offer.locator('[name=code]').selectOption('IN');
+  await expect(rate).toHaveValue('0.01');
+  await expect(offer.locator('[data-exchange-status]')).toContainText('Open Exchange Rates');
+  await offer.locator('[name=city]').fill('Mumbai');
+  await offer.locator('[name=city]').press('Tab');
+  await expect(offer.locator('[data-cost-location]')).toContainText('Maharashtra');
+  await expect(offer.locator('[name=expense-rent]')).toHaveValue('');
+  await offer.locator('[name=expense-rent]').fill('25000');
+  await current.locator('[name=city]').fill('London');
+  await current.locator('[name=city]').press('Tab');
+  await expect(current.locator('[name=expense-rent]')).not.toHaveValue('');
+  await current.locator('[name=expense-rent]').fill('1200');
+  await current.locator('[name=city]').fill('Manchester');
+  await current.locator('[name=city]').press('Tab');
+  await expect(current.locator('[name=expense-rent]')).toHaveValue('1200');
+  await rate.fill('0.012');
+  await expect(offer.locator('[data-exchange-status]')).toContainText('Manually entered');
+  await page.locator('[name=baseCurrency]').selectOption('USD');
+  await expect(rate).toHaveValue('0.0125');
+  await expect(current.locator('[name=exchangeRate]')).toHaveValue('1.25');
+  expect(rateRequests).toBe(1);
+  await current.locator('[name=gross]').fill('70000');
+  await offer.locator('[name=gross]').fill('2400000');
+  await page.getByRole('button',{name:'Compare job offers'}).click();
+  await expect(page.getByRole('heading',{name:'Your salary comparison'})).toBeVisible();
+  await expect(page.getByText('Monthly disposable income',{exact:true}).first()).toBeVisible();
+});
+
+test('financial glossary filters valuation and IR35 terms and paginates', async ({page}) => {
+  await page.goto('/#glossary');
+  await expect(page.locator('#glossary-results article')).toHaveCount(12);
+  await page.getByRole('button',{name:'Next page',exact:true}).click();
+  await expect(page.locator('#glossary-count')).toContainText('Page 2');
+  await page.locator('#glossary-query').fill('Outside IR35');
+  await expect(page.getByRole('heading',{name:'Outside IR35',exact:true})).toBeVisible();
+  await page.locator('#glossary-query').fill('');
+  await page.getByRole('link',{name:'Browse valuation terms'}).click();
+  await expect(page.locator('#glossary-topic')).toHaveValue('Valuation');
+  await page.locator('#glossary-query').fill('DCF');
+  await expect(page.getByRole('heading',{name:'DCF (Discounted Cash Flow)',exact:true})).toBeVisible();
+});
+
+test('exchange-rate failure falls back and a pending lookup preserves a manual entry', async ({page}) => {
+  await page.route('**/api/exchange-rates', route => route.fulfill({status:503,json:{error:'Unavailable'}}));
+  let releaseLookup;
+  const lookupGate = new Promise(resolve => { releaseLookup = resolve; });
+  await page.route('https://api.frankfurter.dev/v2/rate/INR/GBP', async route => {
+    await lookupGate;
+    await route.fulfill({json:{base:'INR',quote:'GBP',rate:0.01,date:'2026-12-21'}});
+  });
+  await page.goto('/#salary-comparator');
+  const offer = page.locator('.salary-offer').nth(1);
+  const rate = offer.locator('[name=exchangeRate]');
+  await offer.locator('[name=code]').selectOption('IN');
+  await expect(offer.locator('[data-exchange-status]')).toContainText('Fetching');
+  await rate.fill('0.011');
+  releaseLookup();
+  await expect(offer.locator('[data-exchange-status]')).toContainText('Manually entered');
+  await expect(rate).toHaveValue('0.011');
+  await page.getByRole('button',{name:'Refresh reference exchange rates'}).click();
+  await expect(rate).toHaveValue('0.01');
+  await expect(offer.locator('[data-exchange-status]')).toContainText('Frankfurter');
+});
+
+test('accountant search exposes public contacts and tax savings review persists', async ({page}) => {
+  await page.goto('/#advisors/GB');
+  await page.locator('#advisor-query').fill('Marul Chandak');
+  const profile = page.locator('.advisor-profile').filter({hasText:'Marul Chandak'});
+  await expect(profile).toBeVisible();
+  await expect(profile.getByRole('link',{name:'LinkedIn profile'})).toHaveAttribute('href','https://www.linkedin.com/in/marulchandak');
+  await expect(profile.locator('a[href^="mailto:"]')).toBeVisible();
+  await page.locator('#advisor-query').fill('Jon Dell');
+  await page.locator('.advisor-profile').filter({hasText:'Jon Dell'}).getByRole('button',{name:'Request a quote'}).click();
+  const quote = page.getByRole('dialog');
+  await expect(quote.getByRole('heading',{name:'Request a quote'})).toBeVisible();
+  await expect(quote.getByRole('button',{name:'Open email draft'})).toBeVisible();
+  await quote.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(quote).toBeHidden();
+  await page.goto('/#savings/CA');
+  await expect(page.getByRole('heading',{name:'Tax savings in Canada'})).toBeVisible();
+  const reviewed = page.locator('[data-savings-review]').first();
+  await reviewed.check();
+  await expect(page.locator('#savings-progress-label')).toContainText('1 of');
+  await page.reload();
+  await expect(reviewed).toBeChecked();
+});
+
+test('country tax comparison shows separate local currencies and estimates', async ({page}) => {
+  await page.goto('/#comparison/GB');
+  const form = page.locator('#country-comparison-form');
+  await form.locator('[name=right]').selectOption('IN');
+  await expect(form.locator('[data-currency=left]')).toHaveText('GBP');
+  await expect(form.locator('[data-currency=right]')).toHaveText('INR');
+  await form.locator('[name=leftGross]').fill('70000');
+  await form.locator('[name=rightGross]').fill('2400000');
+  await form.getByRole('button',{name:'Compare estimates'}).click();
+  const results = page.locator('#comparison-results');
+  await expect(results.getByRole('heading',{name:'Tax and income comparison'})).toBeVisible();
+  await expect(results.getByRole('heading',{name:'United Kingdom',exact:true})).toBeVisible();
+  await expect(results.getByRole('heading',{name:'India',exact:true})).toBeVisible();
+  await expect(results.locator('.comparison-result').nth(0)).toContainText(/GBP\s*70,000\.00/);
+  await expect(results.locator('.comparison-result').nth(1)).toContainText(/INR\s*292,500\.00/);
+});
+
+test('theme persists and chatbot answers across navigation', async ({page}) => {
+  await page.goto('/#explore');
+  await page.getByRole('button',{name:'Dark theme'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.getByRole('button',{name:'Ask TaxHub'}).click();
+  await page.getByRole('textbox',{name:'Ask a question'}).fill('What is EBITDA?');
+  await page.getByRole('button',{name:'Send question'}).click();
+  await expect(page.locator('#chat-log p:not(.question)').last()).toContainText(/earnings before interest/i);
+  await page.evaluate(() => { location.hash = 'calculator/GB'; });
+  await expect(page.locator('#tax-form')).toBeVisible();
+  await expect(page.locator('#chat-log')).toContainText('What is EBITDA?');
+  await page.getByRole('button',{name:'Minimize chat'}).click();
+  await expect(page.locator('#chat-panel')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2)).toBe(true);
+});

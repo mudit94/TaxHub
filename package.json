@@ -6,6 +6,7 @@
   },
   "devDependencies": {
     "@netlify/plugin-nextjs": "^5.16.13",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -20,6 +21,7 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 8766",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test"
   }
 }

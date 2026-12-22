@@ -4,6 +4,8 @@
 node_modules/
 .netlify/
 coverage/
+playwright-report/
+test-results/
 *.log
 
 .next/
