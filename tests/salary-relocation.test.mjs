@@ -79,3 +79,20 @@ test('financial verdict weighs recurring gains, first-year costs, sensitivity an
   assert.equal(verdict(offer,gain,[],{missingEssentials:true}).reason,'incomplete-expenses');
   assert.equal(verdict(offer,gain,[],{salaryOnlyContract:true}).reason,'outside-ir35');
 });
+
+test('negotiation target covers first-year costs and adverse salary, rent and exchange-rate scenarios',() => {
+  const result = evaluate(`(() => {
+    const target = salaryRelocationNegotiationTarget(currentEstimate,offerEstimate,offerInput,netFromGross,10);
+    const grossMonthly = target.grossAnnual/12;
+    const proposed = {...offerInput,grossMonthly,takeHomeMonthly:netFromGross(grossMonthly)};
+    const relocation = salaryRelocationEstimate(proposed);
+    const decision = salaryRelocationDecision(currentEstimate,relocation,netFromGross);
+    const sensitivity = salaryRelocationSensitivity(currentEstimate,proposed,netFromGross,10);
+    return {target,decision,verdict:salaryRelocationVerdict(relocation,decision,sensitivity),manual:salaryRelocationNegotiationTarget(currentEstimate,offerEstimate,offerInput,null,10)};
+  })()`);
+  assert.ok(result.target.grossAnnual > 0);
+  assert.ok(result.decision.firstYearDifference > 0);
+  assert.equal(result.verdict.outcome,'accept');
+  assert.equal(result.manual.grossAnnual,null);
+  assert.equal(result.manual.takeHomeMonthly,result.target.takeHomeMonthly);
+});

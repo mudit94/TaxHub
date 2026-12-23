@@ -100,6 +100,27 @@ function salaryRelocationVerdict(offer,decision,sensitivity = [],{missingEssenti
   return {outcome:'accept',reason:'financial-gain'};
 }
 
+// The minimum target must improve monthly cash flow, recover moving costs within
+// the first year and preserve a monthly advantage in the selected stress tests.
+function salaryRelocationNegotiationTarget(current,offer,input,takeHomeForGross,percentage = 10) {
+  const buffer = 0.01;
+  const rate = offer.exchangeRate;
+  const baseline = current.baseMonthlyDisposable;
+  const expenses = offer.monthlyExpenses;
+  const stress = percentage/100;
+  const extraMoving = offer.baseOneTimeCost-current.baseOneTimeCost;
+  const firstYearTarget = Math.max(buffer,baseline+buffer,baseline+(extraMoving+buffer)/12,offer.baseOneTimeCost/12);
+  const monthlyTarget = expenses+Math.max(firstYearTarget,baseline+buffer+Number(input.expenses?.rent || 0)*stress*rate)/rate;
+  const crossCurrency = input.currency !== current.currency && input.currency !== input.baseCurrency;
+  const exchangeTarget = crossCurrency ? expenses+Math.max((baseline+buffer)/(rate*(1-stress)),(baseline+buffer)/(rate*(1+stress))) : 0;
+  const takeHomeMonthly = Math.ceil(Math.max(0,monthlyTarget,exchangeTarget)*100)/100;
+  const grossAtTarget = salaryRelocationBreakEvenGross(takeHomeMonthly,takeHomeForGross,offer.grossMonthly);
+  const grossAtLowerPay = salaryRelocationBreakEvenGross(Math.max(0,expenses+(baseline+buffer)/rate),takeHomeForGross,offer.grossMonthly);
+  const grossAnnual = grossAtTarget === null || grossAtLowerPay === null ? null : Math.ceil(12*Math.max(grossAtTarget,grossAtLowerPay/(1-stress)));
+  const expectedTakeHome = grossAnnual === null ? null : takeHomeForGross(grossAnnual/12);
+  return {takeHomeMonthly,grossAnnual,expectedTakeHome,raiseAnnual:grossAnnual === null ? null : Math.max(0,grossAnnual-offer.grossMonthly*12),percentage};
+}
+
 function salaryRelocationSensitivity(current,offerInput,takeHomeForGross,percentage = 10) {
   const size = salaryRelocationNumber(percentage,'Sensitivity percentage');
   if (size >= 100) throw new RangeError('Sensitivity percentage must be below 100.');

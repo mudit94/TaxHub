@@ -31,6 +31,10 @@
 .salary-verdict dl{display:grid;gap:7px;margin:3px 0;border-block:1px solid var(--line);padding:8px 0}
 .salary-verdict dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px;font-size:12px}
 .salary-verdict dd{font-weight:750;margin:0}
+.salary-negotiation{border:1px solid var(--line);border-radius:9px;padding:12px;display:grid;gap:6px;background:var(--surface,#fff);min-width:0}
+.salary-negotiation h5{font-size:13px;margin:0;color:var(--muted)}
+.salary-negotiation>strong{font-size:clamp(19px,2.4vw,25px);color:var(--ink);overflow-wrap:anywhere}
+.salary-negotiation>strong small{font-weight:500;font-size:12px}
 .salary-overall-verdict{display:grid;gap:7px}.salary-overall-verdict strong{font-size:19px}.salary-overall-verdict p{margin:0}
 .salary-result-metrics{margin:0;display:grid;gap:0}
 .salary-result-metrics>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}

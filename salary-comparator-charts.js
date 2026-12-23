@@ -61,10 +61,16 @@ function salaryVerdictMarkup(result,baseCurrency) {
     'sensitivity-risk':'At least one tested change in pay, rent or exchange rates could erase your monthly financial improvement. Review the sensitivity analysis and negotiate a buffer.',
     'financial-gain':'The offer improves monthly and first-year disposable income and maintains a monthly advantage in the tested sensitivity scenarios.'
   };
+  const target = result.negotiation;
+  const provisional = reason === 'incomplete-expenses' || reason === 'outside-ir35';
+  const currency = relocation.currency;
+  const negotiation = target ? `<div class="salary-negotiation" data-negotiation-target><h5>${provisional ? 'Provisional negotiation target' : 'Minimum salary to negotiate'}</h5>
+    ${Number.isFinite(target.grossAnnual) ? `<strong>${salaryChartAmount(target.grossAnnual,currency)} <small>annual gross</small></strong><p>${salaryChartAmount(target.grossAnnual/12,currency)} gross per month${target.raiseAnnual > 0 ? ` · Ask for at least ${salaryChartAmount(target.raiseAnnual,currency)} more annually.` : ' · The offered salary meets this estimated target.'}</p><p>Estimated take-home at target: ${salaryChartAmount(target.expectedTakeHome,currency)} per month.</p>` : `<strong>${salaryChartAmount(target.takeHomeMonthly,currency)} <small>monthly take-home</small></strong><p>Ask for at least ${salaryChartAmount(target.takeHomeMonthly*12,currency)} annual take-home. A gross salary target requires an applicable complete tax calculation.</p>`}
+    <small>Target improves monthly disposable income, covers first-year relocation costs, and allows for the selected ${target.percentage}% sensitivity scenarios where applicable.${provisional ? ' Update the incomplete inputs before relying on this figure.' : ''}</small></div>` : '';
   return `<section class="salary-verdict salary-verdict-${outcome}" data-verdict="${outcome}" aria-label="Financial verdict">
     <span class="salary-verdict-label">Financial verdict</span><h4>${titles[outcome]}</h4><p>${reasons[reason]}</p>
     <dl><div><dt>Monthly gain or loss</dt><dd>${salaryChartDifference(decision.monthlyDifference,baseCurrency)}</dd></div><div><dt>First-year gain or loss</dt><dd>${salaryChartDifference(decision.firstYearDifference,baseCurrency)}</dd></div></dl>
-    <small>Based on the income, expenses, exchange rates and tax assumptions entered. Consider career growth, benefits, job security and personal priorities too.</small></section>`;
+    ${negotiation}<small>Based on the income, expenses, exchange rates and tax assumptions entered. Consider career growth, benefits, job security and personal priorities too.</small></section>`;
 }
 
 function salaryOverallVerdictMarkup(results,baseCurrency) {

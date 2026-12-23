@@ -9,7 +9,11 @@ function salaryOpenRates() {
   salaryOpenRatesExpires = Date.now() + 300000;
   salaryOpenRatesRequest = fetch('/api/exchange-rates',{signal:AbortSignal.timeout(10000)})
     .then(response => response.ok ? response.json() : null)
-    .catch(() => null);
+    .catch(() => null)
+    .then(data => {
+      if (!data) salaryOpenRatesExpires = Date.now()+15000;
+      return data;
+    });
   return salaryOpenRatesRequest;
 }
 
@@ -157,7 +161,7 @@ function renderSalaryComparator(code) {
       rateRequests.delete(rate);
       delete rate.dataset.manualRate;
       if (matching && field(matching,'exchangeRate').dataset.manualRate) rate.dataset.manualRate = 'true';
-      card.querySelector('[data-exchange-status]').textContent = matching ? matching.querySelector('[data-exchange-status]').textContent : '';
+      card.querySelector('[data-exchange-status]').textContent = country.currency === base ? 'Same currency · rate is 1.' : matching ? matching.querySelector('[data-exchange-status]').textContent : '';
     }
     rate.readOnly = country.currency === base;
     card.querySelector('[data-exchange-help]').textContent = `How many ${base} equal 1 ${country.currency}?`;
@@ -282,14 +286,15 @@ function renderSalaryComparator(code) {
       if (Number.isFinite(quote) && quote > 0 && Number.isFinite(openRates?.timestamp)) {
         return [currency,{rate:quote, date:new Date(openRates.timestamp * 1000).toISOString().slice(0,16).replace('T',' ')+' UTC', source:'Open Exchange Rates'}];
       }
-      if (salaryRateCache.has(key)) return [currency,salaryRateCache.get(key)];
+      const cached = salaryRateCache.get(key);
+      if (cached && cached.expires > Date.now()) return [currency,cached.data];
       try {
         const response = await fetch(`https://api.frankfurter.dev/v2/rate/${encodeURIComponent(currency)}/${encodeURIComponent(base)}`,{signal:AbortSignal.timeout(10000)});
         if (!response.ok) return [currency,null];
         const data = await response.json();
         if (data.base !== currency || data.quote !== base || !Number.isFinite(data.rate) || data.rate <= 0) return [currency,null];
         data.source = 'Frankfurter';
-        salaryRateCache.set(key,data);
+        salaryRateCache.set(key,{data,expires:Date.now()+300000});
         return [currency,data];
       } catch { return [currency,null]; }
     }));
@@ -348,6 +353,7 @@ function renderSalaryComparator(code) {
     }
     if (card) refreshCard(card);
     else if (event.target === form.elements.baseCurrency) offerCards().forEach(item => refreshCard(item));
+    if (event.target === form.elements.baseCurrency || (card && event.target.name === 'code')) fetchReferenceRates();
     if (card && event.target.name === 'exchangeRate') {
       const pair = event.target.dataset.pair;
       for (const matching of offerCards().filter(item => field(item,'exchangeRate').dataset.pair === pair)) {
@@ -400,13 +406,16 @@ function renderSalaryComparator(code) {
       const missingEssentials = ['rent','utilities','groceries','transport'].some(name => field(card,'expense-' + name).value === '');
       const salaryOnlyContract = input.employment === 'outside' && input.mode !== 'manual';
       const decision = index ? salaryRelocationDecision(current,relocation,takeHomeForGross) : undefined;
-      const sensitivity = index ? salaryRelocationSensitivity(current,relocationInput,takeHomeForGross,Number(form.elements.sensitivity.value)) : [];
+      const sensitivityChange = Number(form.elements.sensitivity.value);
+      const sensitivity = index ? salaryRelocationSensitivity(current,relocationInput,takeHomeForGross,sensitivityChange) : [];
+      const verdict = index ? salaryRelocationVerdict(relocation,decision,sensitivity,{
+        missingEssentials:missingEssentials || comparisons[0].missingEssentials,
+        salaryOnlyContract:salaryOnlyContract || comparisons[0].salaryOnlyContract
+      }) : undefined;
+      const negotiation = verdict?.outcome === 'review' ? salaryRelocationNegotiationTarget(current,relocation,relocationInput,
+        salaryOnlyContract ? null : takeHomeForGross,sensitivityChange) : undefined;
       comparisons.push({label,country,city:field(card,'city').value.trim(),salary,relocation,expenses:relocationInput.expenses,costEstimate:costStates.get(card)?.estimate,autoExpenseFields,
-        missingEssentials,salaryOnlyContract,decision,sensitivity,
-        verdict:index ? salaryRelocationVerdict(relocation,decision,sensitivity,{
-          missingEssentials:missingEssentials || comparisons[0].missingEssentials,
-          salaryOnlyContract:salaryOnlyContract || comparisons[0].salaryOnlyContract
-        }) : undefined});
+        missingEssentials,salaryOnlyContract,decision,sensitivity,verdict,negotiation});
     }
     const base = form.elements.baseCurrency.value;
     const crossBorder = comparisons.slice(1).some(item => item.country.code !== comparisons[0].country.code);
@@ -418,4 +427,5 @@ function renderSalaryComparator(code) {
     results.scrollIntoView({block:'start',behavior:'smooth'});
   });
   updateCards();
+  fetchReferenceRates();
 }

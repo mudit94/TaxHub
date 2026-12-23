@@ -131,10 +131,26 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','review');
   await expect(results.nth(1).locator('[data-verdict]')).toContainText('first-year gain');
+  await expect(results.nth(1).locator('[data-negotiation-target]')).toContainText('monthly take-home');
   await expect(page.locator('.salary-overall-verdict')).toContainText('Negotiate or review');
   await cards.nth(1).locator('[name=expense-transport]').fill('');
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(results.nth(1).locator('[data-verdict]')).toContainText('Complete the rent, utilities, groceries and transportation');
+  await expect(results.nth(1).locator('[data-negotiation-target]')).toContainText('Provisional negotiation target');
+  const offer = cards.nth(1);
+  await offer.locator('[name=expense-transport]').fill('100');
+  await offer.locator('[name=frequency]').selectOption('annual');
+  await offer.locator('[name=mode]').selectOption('automatic');
+  await offer.locator('[name=gross]').fill('80000');
+  await offer.locator('[name=moving]').fill('30000');
+  await page.getByRole('button',{name:'Compare job offers'}).click();
+  const negotiation = results.nth(1).locator('[data-negotiation-target]');
+  await expect(negotiation).toContainText('Minimum salary to negotiate');
+  const target = Number((await negotiation.locator('strong').first().innerText()).match(/GBP\s*([\d,.]+)/)[1].replaceAll(',',''));
+  expect(target).toBeGreaterThan(80000);
+  await offer.locator('[name=gross]').fill(String(target));
+  await page.getByRole('button',{name:'Compare job offers'}).click();
+  await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','accept');
 });
 
 test('financial glossary filters valuation and IR35 terms and paginates', async ({page}) => {
