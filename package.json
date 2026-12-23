@@ -22,6 +22,7 @@
     "start": "next start --hostname 127.0.0.1 --port 8766",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:smoke": "playwright test --config=playwright.smoke.config.mjs"
   }
 }

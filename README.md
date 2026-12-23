@@ -34,6 +34,8 @@ To enable Open Exchange Rates in the salary comparator, add `OPEN_EXCHANGE_RATES
 
 Run `npx playwright install chromium`, `npm run build`, and `npm run test:e2e` to test the production build on desktop and mobile Chromium. The suite covers country guides, calculators, comparisons, planning tools, filing, deadlines and calendar downloads, saved data, advisor searches, multilingual content and the chatbot. GitHub Actions runs the same suite and uploads an HTML report with screenshots and traces for failures. The tests mock exchange-rate, translation and chatbot endpoints so no API credentials or network quota are required.
 
+After each successful Netlify production build, the local `live-smoke` build plugin runs `npm run test:smoke` against the public site. It verifies the deployment ID before testing the published calculator, automatic exchange rates, real translation response and grounded chatbot generation. A failed check is reported in the Netlify deploy log even though the deployment has already been published. The separate **TaxHub live smoke checks** GitHub Actions workflow can also be run manually and retains the Playwright report for 14 days. The live suite makes one exchange-rate request and one AI request per translation and chatbot test, using synthetic public inputs and the existing server-side secrets.
+
 For example, on PowerShell set the current session's environment using a secure secret entry mechanism before starting the server. The default configured model identifier is defined in `chat-api.mjs`.
 
 With generation enabled, the chatbot sends the question and selected public TaxHub passages to the OpenAI API. Avoid including sensitive personal information in questions. Saved scenarios and quotes use browser local storage.

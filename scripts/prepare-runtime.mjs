@@ -13,3 +13,7 @@ const sources = await Promise.all(scripts.map(name =>
 const publicDirectory = new URL('../public/', import.meta.url);
 await mkdir(publicDirectory, { recursive: true });
 await writeFile(new URL('taxhub-runtime.js', publicDirectory), sources.join('\n;\n'));
+await writeFile(new URL('deployment.json',publicDirectory),JSON.stringify({
+  commit:process.env.COMMIT_REF || null,
+  deployId:process.env.DEPLOY_ID || null
+}));
