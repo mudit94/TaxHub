@@ -32,7 +32,7 @@ To enable Open Exchange Rates in the salary comparator, add `OPEN_EXCHANGE_RATES
 
 ### Browser regression tests
 
-Run `npx playwright install chromium`, `npm run build`, and `npm run test:e2e` to test the production build on desktop and mobile Chromium. GitHub Actions runs the same suite and uploads an HTML report with screenshots and traces for failures. The browser tests mock exchange-rate and chatbot endpoints so no API credentials or network quota are required.
+Run `npx playwright install chromium`, `npm run build`, and `npm run test:e2e` to test the production build on desktop and mobile Chromium. The suite covers country guides, calculators, comparisons, planning tools, filing, deadlines and calendar downloads, saved data, advisor searches, multilingual content and the chatbot. GitHub Actions runs the same suite and uploads an HTML report with screenshots and traces for failures. The tests mock exchange-rate, translation and chatbot endpoints so no API credentials or network quota are required.
 
 For example, on PowerShell set the current session's environment using a secure secret entry mechanism before starting the server. The default configured model identifier is defined in `chat-api.mjs`.
 
