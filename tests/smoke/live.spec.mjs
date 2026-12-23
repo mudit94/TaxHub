@@ -42,7 +42,12 @@ test('live exchange-rate API automatically fills the salary comparator', async (
   expect(rates.rates.INR).toBeGreaterThan(0);
   expect(Math.abs(Date.now()/1000-rates.timestamp),'Provider rate timestamp must be recent').toBeLessThan(3*86400);
   await expect(offer.locator('[data-exchange-status]')).toContainText('Open Exchange Rates');
-  await expect.poll(async () => Number(await offer.locator('[name=exchangeRate]').inputValue())).toBeCloseTo(rates.rates.GBP/rates.rates.INR,8);
+  const actualRate = rates.rates.GBP/rates.rates.INR;
+  const rounded = actualRate.toFixed(2);
+  const displayed = Number(rounded) === 0 ? actualRate.toFixed(Math.ceil(-Math.log10(actualRate))+1) : rounded;
+  const field = offer.locator('[name=exchangeRate]');
+  await expect(field).toHaveValue(displayed);
+  await expect.poll(async () => Number(await field.getAttribute('data-exact-rate'))).toBeCloseTo(actualRate,8);
 });
 
 test('live translation API returns localized text and preserves financial placeholders', async ({request,baseURL}) => {

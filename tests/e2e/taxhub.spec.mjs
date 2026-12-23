@@ -72,14 +72,14 @@ test('salary comparator fills live-reference rates and expenses, supports overri
   let rateRequests = 0;
   await page.route('**/api/exchange-rates', async route => {
     rateRequests++;
-    await route.fulfill({json:{base:'USD',timestamp:1700000000,rates:{USD:1,GBP:0.8,INR:80,SGD:1.35}}});
+    await route.fulfill({json:{base:'USD',timestamp:1700000000,rates:{USD:1,GBP:0.8,INR:80,SGD:1.35,VND:25000}}});
   });
   await page.goto('/#salary-comparator');
   const cards = page.locator('.salary-offer');
   const current = cards.nth(0);
   const offer = cards.nth(1);
   const rate = offer.locator('[name=exchangeRate]');
-  await expect(current.locator('[name=exchangeRate]')).toHaveValue('1');
+  await expect(current.locator('[name=exchangeRate]')).toHaveValue('1.00');
   await offer.locator('[name=code]').selectOption('IN');
   await expect(rate).toHaveValue('0.01');
   await expect(offer.locator('[data-exchange-status]')).toContainText('Open Exchange Rates');
@@ -98,7 +98,8 @@ test('salary comparator fills live-reference rates and expenses, supports overri
   await rate.fill('0.012');
   await expect(offer.locator('[data-exchange-status]')).toContainText('Manually entered');
   await page.locator('[name=baseCurrency]').selectOption('USD');
-  await expect(rate).toHaveValue('0.0125');
+  await expect(rate).toHaveValue('0.01');
+  await expect(rate).toHaveAttribute('data-exact-rate','0.0125');
   await expect(current.locator('[name=exchangeRate]')).toHaveValue('1.25');
   expect(rateRequests).toBe(1);
   await current.locator('[name=gross]').fill('70000');
@@ -106,6 +107,10 @@ test('salary comparator fills live-reference rates and expenses, supports overri
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(page.getByRole('heading',{name:'Your salary comparison'})).toBeVisible();
   await expect(page.getByText('Monthly disposable income',{exact:true}).first()).toBeVisible();
+  await expect(page.locator('.salary-result-card').nth(1)).toContainText(/USD\s*30,000\.00/);
+  await offer.locator('[name=code]').selectOption('VN');
+  await expect(rate).toHaveValue('0.000040');
+  await expect(rate).toHaveAttribute('data-exact-rate','0.00004');
 });
 
 test('salary comparator gives offer verdicts and revises recommendations when costs change', async ({page}) => {
@@ -184,6 +189,9 @@ test('exchange-rate failure falls back and a pending lookup preserves a manual e
   releaseLookup();
   await expect(offer.locator('[data-exchange-status]')).toContainText('Manually entered');
   await expect(rate).toHaveValue('0.011');
+  await rate.press('Tab');
+  await expect(rate).toHaveValue('0.01');
+  await expect(rate).toHaveAttribute('data-exact-rate','0.011');
   await page.getByRole('button',{name:'Refresh reference exchange rates'}).click();
   await expect(rate).toHaveValue('0.01');
   await expect(offer.locator('[data-exchange-status]')).toContainText('Frankfurter');

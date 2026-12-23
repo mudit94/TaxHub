@@ -4,6 +4,15 @@ const salaryRateCache = new Map();
 let salaryOpenRatesRequest;
 let salaryOpenRatesExpires = 0;
 
+function salaryRateDisplay(value) {
+  const rounded = value.toFixed(2);
+  return Number(rounded) === 0 && value > 0 ? value.toFixed(Math.ceil(-Math.log10(value))+1) : rounded;
+}
+
+function salaryRatePrecisionNote(rate) {
+  return Number(rate.value) !== Number(rate.dataset.exactRate) ? ` Calculations use the unrounded rate (${rate.dataset.exactRate}).` : '';
+}
+
 function salaryOpenRates() {
   if (salaryOpenRatesRequest && Date.now() < salaryOpenRatesExpires) return salaryOpenRatesRequest;
   salaryOpenRatesExpires = Date.now() + 300000;
@@ -156,10 +165,12 @@ function renderSalaryComparator(code) {
     const pair = `${country.currency}/${base}`;
     if (rate.dataset.pair !== pair) {
       const matching = offerCards().find(other => other !== card && field(other,'exchangeRate').dataset.pair === pair && field(other,'exchangeRate').value);
-      rate.value = country.currency === base ? '1' : matching ? field(matching,'exchangeRate').value : '';
+      rate.value = country.currency === base ? '1.00' : matching ? field(matching,'exchangeRate').value : '';
       rate.dataset.pair = pair;
       rateRequests.delete(rate);
       delete rate.dataset.manualRate;
+      delete rate.dataset.exactRate;
+      if (matching && field(matching,'exchangeRate').dataset.exactRate) rate.dataset.exactRate = field(matching,'exchangeRate').dataset.exactRate;
       if (matching && field(matching,'exchangeRate').dataset.manualRate) rate.dataset.manualRate = 'true';
       card.querySelector('[data-exchange-status]').textContent = country.currency === base ? 'Same currency · rate is 1.' : matching ? matching.querySelector('[data-exchange-status]').textContent : '';
     }
@@ -309,9 +320,10 @@ function renderSalaryComparator(code) {
       if (rate.dataset.pair !== `${currency}/${base}` || currency === base) continue;
       const data = byCurrency.get(currency);
       if (data) {
-        rate.value = String(data.rate);
+        rate.value = salaryRateDisplay(data.rate);
+        rate.dataset.exactRate = String(data.rate);
         delete rate.dataset.manualRate;
-        card.querySelector('[data-exchange-status]').textContent = `${data.source || 'Frankfurter'} reference rate · ${data.date}.`;
+        card.querySelector('[data-exchange-status]').textContent = `${data.source || 'Frankfurter'} reference rate · ${data.date}.${salaryRatePrecisionNote(rate)}`;
         updated = true;
       } else card.querySelector('[data-exchange-status]').textContent = 'Reference rate unavailable. Enter your own rate.';
     }
@@ -360,6 +372,7 @@ function renderSalaryComparator(code) {
         const rate = field(matching,'exchangeRate');
         rate.value = event.target.value;
         rate.dataset.manualRate = 'true';
+        delete rate.dataset.exactRate;
         rateRequests.delete(rate);
         matching.querySelector('[data-exchange-status]').textContent = 'Manually entered rate.';
       }
@@ -370,6 +383,18 @@ function renderSalaryComparator(code) {
   });
   form.addEventListener('change',event => {
     const card = event.target.closest('.salary-offer');
+    if (card && event.target.name === 'exchangeRate' && event.target.dataset.manualRate) {
+      const input = event.target;
+      const value = Number(input.dataset.exactRate || input.value);
+      if (Number.isFinite(value) && value > 0) {
+        for (const matching of offerCards().filter(item => field(item,'exchangeRate').dataset.pair === input.dataset.pair)) {
+          const rate = field(matching,'exchangeRate');
+          rate.dataset.exactRate = String(value);
+          rate.value = salaryRateDisplay(value);
+          matching.querySelector('[data-exchange-status]').textContent = 'Manually entered rate.' + salaryRatePrecisionNote(rate);
+        }
+      }
+    }
     if (card && ['code','city','costMembers','costBedrooms'].includes(event.target.name)) applyLivingCosts(card);
     if (event.target === form.elements.baseCurrency || (card && event.target.name === 'code')) {
       if (card) refreshCard(card);
@@ -394,7 +419,7 @@ function renderSalaryComparator(code) {
       }
       const country = byCode.get(input.code);
       const relocationInput = {currency:salary.currency,baseCurrency:form.elements.baseCurrency.value,grossMonthly:salary.grossMonthly,takeHomeMonthly:salary.netMonthly,
-        exchangeRate:number(card,'exchangeRate'),expenses:Object.fromEntries(salaryExpenseCategories.map(([key]) => [key,number(card,'expense-' + key)])),
+        exchangeRate:Number(field(card,'exchangeRate').dataset.exactRate || field(card,'exchangeRate').value),expenses:Object.fromEntries(salaryExpenseCategories.map(([key]) => [key,number(card,'expense-' + key)])),
         oneTimeCosts:{moving:number(card,'moving'),visa:number(card,'visa'),other:number(card,'otherOneTime')}};
       const relocation = salaryRelocationEstimate(relocationInput);
       const takeHomeForGross = input.mode === 'manual' ? null : gross => {
