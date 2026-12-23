@@ -85,6 +85,21 @@ function salaryRelocationDecision(current,offer,takeHomeForGross) {
     breakEvenGrossMonthly,firstYearDifference:annualDifference-extraMovingCost};
 }
 
+function salaryRelocationVerdict(offer,decision,sensitivity = [],{missingEssentials = false,salaryOnlyContract = false} = {}) {
+  const positive = value => Math.round(value*100) > 0;
+  const negative = value => Math.round(value*100) < 0;
+  if (missingEssentials) return {outcome:'review',reason:'incomplete-expenses'};
+  if (salaryOnlyContract) return {outcome:'review',reason:'outside-ir35'};
+  if (negative(offer.baseMonthlyDisposable)) return {outcome:'decline',reason:'monthly-deficit'};
+  if (negative(decision.monthlyDifference)) return {outcome:'decline',reason:'lower-disposable-income'};
+  if (!positive(offer.baseMonthlyDisposable) || !positive(decision.monthlyDifference)) return {outcome:'review',reason:'no-monthly-gain'};
+  if (!positive(decision.firstYearDifference) || negative(offer.baseAnnualDisposable-offer.baseOneTimeCost)) return {outcome:'review',reason:'first-year-costs'};
+  if (sensitivity.some(row => Number.isFinite(row.monthlyDifference) && !positive(row.monthlyDifference))) {
+    return {outcome:'review',reason:'sensitivity-risk'};
+  }
+  return {outcome:'accept',reason:'financial-gain'};
+}
+
 function salaryRelocationSensitivity(current,offerInput,takeHomeForGross,percentage = 10) {
   const size = salaryRelocationNumber(percentage,'Sensitivity percentage');
   if (size >= 100) throw new RangeError('Sensitivity percentage must be below 100.');

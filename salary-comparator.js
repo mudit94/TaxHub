@@ -165,7 +165,7 @@ function renderSalaryComparator(code) {
     googleRate.hidden = country.currency === base;
     googleRate.href = `https://www.google.com/finance/quote/${country.currency}-${base}`;
     const amount = new Intl.NumberFormat(undefined,{style:'currency',currency:country.currency,currencyDisplay:'code',maximumFractionDigits:2});
-    card.querySelector('[data-expense-help]').textContent = `Enter monthly costs in ${country.currency}${country.code === 'IN' ? ' (rupees)' : ''}, using the same household or personal basis for every offer. Blank fields count as zero.`;
+    card.querySelector('[data-expense-help]').textContent = `Enter monthly costs in ${country.currency}${country.code === 'IN' ? ' (rupees)' : ''}, using the same household or personal basis for every offer. Blank fields count as zero. Enter 0 for essential costs that do not apply so the financial verdict can assess a complete budget.`;
     const incomeUnit = country.code === 'IN' && field(card,'incomeUnit').value === 'lakh' ? 100000 : 1;
     const annualGross = number(card,'gross') * incomeUnit * (field(card,'frequency').value === 'monthly' ? 12 : 1);
     card.querySelector('[data-annual-preview]').textContent = field(card,'gross').value === '' ? '—' : amount.format(annualGross);
@@ -397,9 +397,16 @@ function renderSalaryComparator(code) {
       };
       const current = comparisons[0]?.relocation;
       const autoExpenseFields = salaryExpenseCategories.filter(([name]) => field(card,'expense-' + name).dataset.autoCost === 'true').map(([name]) => name);
+      const missingEssentials = ['rent','utilities','groceries','transport'].some(name => field(card,'expense-' + name).value === '');
+      const salaryOnlyContract = input.employment === 'outside' && input.mode !== 'manual';
+      const decision = index ? salaryRelocationDecision(current,relocation,takeHomeForGross) : undefined;
+      const sensitivity = index ? salaryRelocationSensitivity(current,relocationInput,takeHomeForGross,Number(form.elements.sensitivity.value)) : [];
       comparisons.push({label,country,city:field(card,'city').value.trim(),salary,relocation,expenses:relocationInput.expenses,costEstimate:costStates.get(card)?.estimate,autoExpenseFields,
-        decision:index ? salaryRelocationDecision(current,relocation,takeHomeForGross) : undefined,
-        sensitivity:index ? salaryRelocationSensitivity(current,relocationInput,takeHomeForGross,Number(form.elements.sensitivity.value)) : []});
+        missingEssentials,salaryOnlyContract,decision,sensitivity,
+        verdict:index ? salaryRelocationVerdict(relocation,decision,sensitivity,{
+          missingEssentials:missingEssentials || comparisons[0].missingEssentials,
+          salaryOnlyContract:salaryOnlyContract || comparisons[0].salaryOnlyContract
+        }) : undefined});
     }
     const base = form.elements.baseCurrency.value;
     const crossBorder = comparisons.slice(1).some(item => item.country.code !== comparisons[0].country.code);

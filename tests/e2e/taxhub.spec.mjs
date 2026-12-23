@@ -108,6 +108,35 @@ test('salary comparator fills live-reference rates and expenses, supports overri
   await expect(page.getByText('Monthly disposable income',{exact:true}).first()).toBeVisible();
 });
 
+test('salary comparator gives offer verdicts and revises recommendations when costs change', async ({page}) => {
+  await page.goto('/#salary-comparator');
+  await page.getByRole('button',{name:'Add another offer'}).click();
+  const cards = page.locator('.salary-offer');
+  for (const [index,net] of [3000,4000,2700].entries()) {
+    const card = cards.nth(index);
+    await card.locator('[name=frequency]').selectOption('monthly');
+    await card.locator('[name=mode]').selectOption('manual');
+    await card.locator('[name=gross]').fill('6000');
+    await card.locator('[name=manualTakeHome]').fill(String(net));
+    for (const [key,value] of Object.entries({rent:1000,utilities:200,groceries:300,transport:100})) {
+      await card.locator(`[name=expense-${key}]`).fill(String(value));
+    }
+  }
+  await page.getByRole('button',{name:'Compare job offers'}).click();
+  const results = page.locator('.salary-result-card');
+  await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','accept');
+  await expect(results.nth(2).locator('[data-verdict]')).toHaveAttribute('data-verdict','decline');
+  await expect(page.locator('.salary-overall-verdict')).toContainText('Accept Offer 1');
+  await cards.nth(1).locator('[name=moving]').fill('15000');
+  await page.getByRole('button',{name:'Compare job offers'}).click();
+  await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','review');
+  await expect(results.nth(1).locator('[data-verdict]')).toContainText('first-year gain');
+  await expect(page.locator('.salary-overall-verdict')).toContainText('Negotiate or review');
+  await cards.nth(1).locator('[name=expense-transport]').fill('');
+  await page.getByRole('button',{name:'Compare job offers'}).click();
+  await expect(results.nth(1).locator('[data-verdict]')).toContainText('Complete the rent, utilities, groceries and transportation');
+});
+
 test('financial glossary filters valuation and IR35 terms and paginates', async ({page}) => {
   await page.goto('/#glossary');
   await expect(page.locator('#glossary-results article')).toHaveCount(12);

@@ -46,6 +46,37 @@ function salaryCostMarkup(result,baseCurrency) {
   }).join('')}</dl></details>`;
 }
 
+function salaryVerdictMarkup(result,baseCurrency) {
+  if (!result.verdict) return '';
+  const {outcome,reason} = result.verdict;
+  const {decision,relocation} = result;
+  const titles = {accept:'Accept the offer',review:'Negotiate or review before accepting',decline:'Decline the offer'};
+  const reasons = {
+    'incomplete-expenses':'Complete the rent, utilities, groceries and transportation amounts for both jobs. Enter zero if a cost does not apply.',
+    'outside-ir35':'The outside-IR35 calculation covers personal PAYE salary only. Enter expected total take-home after company tax, salary, dividends and costs to assess the full engagement.',
+    'monthly-deficit':`Estimated monthly spending exceeds take-home pay by ${salaryChartAmount(Math.abs(relocation.baseMonthlyDisposable),baseCurrency)}.`,
+    'lower-disposable-income':`You would have ${salaryChartAmount(Math.abs(decision.monthlyDifference),baseCurrency)} less disposable income each month.`,
+    'no-monthly-gain':'The offer provides no additional monthly disposable income or leaves no monthly financial cushion.',
+    'first-year-costs':'The monthly improvement does not provide a positive first-year gain after moving costs, or the first-year budget is negative. Consider negotiating relocation assistance.',
+    'sensitivity-risk':'At least one tested change in pay, rent or exchange rates could erase your monthly financial improvement. Review the sensitivity analysis and negotiate a buffer.',
+    'financial-gain':'The offer improves monthly and first-year disposable income and maintains a monthly advantage in the tested sensitivity scenarios.'
+  };
+  return `<section class="salary-verdict salary-verdict-${outcome}" data-verdict="${outcome}" aria-label="Financial verdict">
+    <span class="salary-verdict-label">Financial verdict</span><h4>${titles[outcome]}</h4><p>${reasons[reason]}</p>
+    <dl><div><dt>Monthly gain or loss</dt><dd>${salaryChartDifference(decision.monthlyDifference,baseCurrency)}</dd></div><div><dt>First-year gain or loss</dt><dd>${salaryChartDifference(decision.firstYearDifference,baseCurrency)}</dd></div></dl>
+    <small>Based on the income, expenses, exchange rates and tax assumptions entered. Consider career growth, benefits, job security and personal priorities too.</small></section>`;
+}
+
+function salaryOverallVerdictMarkup(results,baseCurrency) {
+  const offers = results.filter(result => result.verdict);
+  if (offers.length < 2) return '';
+  const recommended = offers.filter(result => result.verdict.outcome === 'accept')
+    .sort((a,b) => b.decision.firstYearDifference-a.decision.firstYearDifference || b.decision.monthlyDifference-a.decision.monthlyDifference)[0];
+  const message = recommended ? `Accept ${salaryChartEscape(recommended.label)} on financial grounds` :
+    offers.some(result => result.verdict.outcome === 'review') ? 'Negotiate or review before accepting any offer' : 'Stay with your current job on financial grounds';
+  return `<section class="panel salary-overall-verdict"><h3>Overall financial verdict</h3><strong>${message}</strong><p>${recommended ? `This offer has the highest first-year financial gain among the recommended offers, at ${salaryChartAmount(recommended.decision.firstYearDifference,baseCurrency)} compared with your current job.` : 'Review the individual verdicts and assumptions below.'}</p></section>`;
+}
+
 function salaryDecisionMarkup(result,baseCurrency) {
   const decision = result.decision;
   if (!decision) return '';
@@ -89,12 +120,12 @@ function renderSalaryComparatorResults(results,baseCurrency) {
       const barWidth = Math.abs(value) / maximum * 100;
       return `<div class="salary-chart-row"><div class="salary-chart-bar-label"><span data-chart-label="${label}">${label}</span><span data-chart-value="${value}" data-no-translate>${salaryChartEscape(salaryChartMoney(value,baseCurrency))}</span></div><div class="salary-chart-track" aria-hidden="true"><span class="${className}${value < 0 ? ' is-negative' : ''}" style="width:${barWidth}%"></span></div></div>`;
     }).join('')}</div></div>`).join('')}</section>` : '';
-  return `<h2>Your salary comparison</h2>${chart}<div class="salary-result-cards">${results.map(result => {
+  return `<h2>Your salary comparison</h2>${salaryOverallVerdictMarkup(results,baseCurrency)}${chart}<div class="salary-result-cards">${results.map(result => {
     const {salary,relocation} = result;
     const available = salary?.available && relocation;
     const mode = salary?.mode === 'manual' || salary?.mode === 'manual-net' ? 'Manual take-home estimate' : salary?.mode === 'manual-tax' ? 'User-entered tax estimate' : 'Modeled estimate';
     return `<article class="panel salary-result-card"><div class="salary-result-head"><div><h3>${salaryChartEscape(result.label)}</h3><p class="description">${salaryChartLocation(result)}</p></div>${available ? `<span class="salary-currency-chip" data-no-translate>${salaryChartEscape(salary.currency)}</span>` : ''}</div>
-      ${available ? `<div class="salary-disposable-summary"><span>Monthly disposable income</span><strong class="${relocation.baseMonthlyDisposable < 0 ? 'salary-negative' : 'salary-positive'}">${salaryChartAmount(relocation.baseMonthlyDisposable,baseCurrency)}</strong><small>After estimated take-home deductions and living expenses</small></div><p class="description">${mode}</p><dl class="salary-result-metrics">${salaryResultRows(result,baseCurrency)}</dl>${salaryCostMarkup(result,baseCurrency)}${salaryDecisionMarkup(result,baseCurrency)}${salarySensitivityMarkup(result,baseCurrency)}${salary.sourceInfo ? taxSourceMarkup(salary.sourceInfo) : ''}<p class="description">${salaryChartEscape(salary.scope || '')}</p>${salary.sources?.length ? `<div class="actions salary-source-links">${salary.sources.slice(0,3).map(source => ext(...source)).join('')}</div>` : ''}` : `<p>${salaryChartEscape(salary?.reason || 'Enter a supported salary estimate or provide your monthly take-home income manually.')}</p>`}
+      ${available ? `${salaryVerdictMarkup(result,baseCurrency)}<div class="salary-disposable-summary"><span>Monthly disposable income</span><strong class="${relocation.baseMonthlyDisposable < 0 ? 'salary-negative' : 'salary-positive'}">${salaryChartAmount(relocation.baseMonthlyDisposable,baseCurrency)}</strong><small>After estimated take-home deductions and living expenses</small></div><p class="description">${mode}</p><dl class="salary-result-metrics">${salaryResultRows(result,baseCurrency)}</dl>${salaryCostMarkup(result,baseCurrency)}${salaryDecisionMarkup(result,baseCurrency)}${salarySensitivityMarkup(result,baseCurrency)}${salary.sourceInfo ? taxSourceMarkup(salary.sourceInfo) : ''}<p class="description">${salaryChartEscape(salary.scope || '')}</p>${salary.sources?.length ? `<div class="actions salary-source-links">${salary.sources.slice(0,3).map(source => ext(...source)).join('')}</div>` : ''}` : `<p>${salaryChartEscape(salary?.reason || 'Enter a supported salary estimate or provide your monthly take-home income manually.')}</p>`}
       </article>`;
   }).join('')}</div>`;
 }

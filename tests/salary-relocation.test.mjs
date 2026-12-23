@@ -65,3 +65,17 @@ test('invalid inputs fail instead of silently excluding costs',() => {
 test('break-even gross handles fixed deductions that make very low gross pay invalid',() => {
   assert.ok(Math.abs(evaluate('salaryRelocationBreakEvenGross(2000,gross => gross < 500 ? null : gross - 500,3000)') - 2500) < .02);
 });
+
+test('financial verdict weighs recurring gains, first-year costs, sensitivity and complete budgets',() => {
+  const verdict = (offer,decision,sensitivity = [],options = {}) => evaluate(`salaryRelocationVerdict(${JSON.stringify(offer)},${JSON.stringify(decision)},${JSON.stringify(sensitivity)},${JSON.stringify(options)})`);
+  const offer = {baseMonthlyDisposable:1200,baseAnnualDisposable:14400,baseOneTimeCost:1000};
+  const gain = {monthlyDifference:600,firstYearDifference:6200};
+  assert.deepEqual(verdict(offer,gain,[{monthlyDifference:300}]),{outcome:'accept',reason:'financial-gain'});
+  assert.equal(verdict(offer,{...gain,monthlyDifference:-10}).outcome,'decline');
+  assert.equal(verdict({...offer,baseMonthlyDisposable:-100},gain).reason,'monthly-deficit');
+  assert.equal(verdict(offer,{...gain,monthlyDifference:0}).reason,'no-monthly-gain');
+  assert.equal(verdict(offer,{...gain,firstYearDifference:-50}).reason,'first-year-costs');
+  assert.equal(verdict(offer,gain,[{monthlyDifference:-10}]).reason,'sensitivity-risk');
+  assert.equal(verdict(offer,gain,[],{missingEssentials:true}).reason,'incomplete-expenses');
+  assert.equal(verdict(offer,gain,[],{salaryOnlyContract:true}).reason,'outside-ir35');
+});
