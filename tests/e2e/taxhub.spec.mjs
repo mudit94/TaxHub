@@ -1,5 +1,6 @@
 import {test, expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {inflateSync} from 'node:zlib';
 
 test.beforeEach(async ({page}) => {
   await page.route('https://**/*', route => route.abort());
@@ -173,6 +174,11 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   const pdfBytes = await readFile(await livePdf.path());
   expect(pdfBytes.subarray(0,5).toString()).toBe('%PDF-');
   expect(pdfBytes.toString('latin1')).toMatch(/\/Count [2-9]/);
+  const firstPage = inflateSync(Buffer.from(pdfBytes.toString('latin1').match(/\nstream\r?\n([\s\S]*?)\r?\nendstream/)[1],'latin1')).toString('latin1').replace(/\u00a0/g,' ');
+  expect(firstPage).toContain('At a glance');
+  expect(firstPage).toContain('Minimum salary to negotiate');
+  expect(firstPage).toContain(new Intl.NumberFormat('en',{style:'currency',currency:'GBP',currencyDisplay:'code'}).format(target).replace(/\s/g,' '));
+  expect(firstPage).toContain('Decline the offer');
   await offer.locator('[name=gross]').fill(String(target));
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','accept');
