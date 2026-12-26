@@ -226,7 +226,7 @@ const spanish = {
   'Tax planning tools':'Herramientas de planificación fiscal',
   'Filing checklist for India':'Lista de presentación de India',
   'Tax deadline calendar for India':'Calendario fiscal de India',
-  'Salary and relocation comparator':'Comparador de salarios y reubicación',
+  'Job Offer Comparator':'Comparador de ofertas de empleo',
   'Moving abroad checklist':'Lista de mudanza al extranjero',
   'Compare accountant quotes':'Comparar presupuestos de contables',
   'Compare tax scenarios':'Comparar escenarios fiscales',
@@ -280,7 +280,7 @@ test('multilingual routes translate content, preserve amounts and support transl
   for (const [path,heading] of [
     ['savings/IN','Ahorro fiscal en India'],['planning/IN','Herramientas de planificación fiscal'],
     ['filing/IN','Lista de presentación de India'],['deadlines/IN','Calendario fiscal de India'],
-    ['salary-comparator','Comparador de salarios y reubicación'],['moving/GB','Lista de mudanza al extranjero'],
+    ['salary-comparator','Comparador de ofertas de empleo'],['moving/GB','Lista de mudanza al extranjero'],
     ['quotes/GB','Comparar presupuestos de contables'],['advisors/GB','Buscar CA en Reino Unido'],
     ['comparison','Comparar países'],['dashboard','Tu panel fiscal'],['saved','Favoritos'],
     ['ir35','Contratistas de UK e IR35'],['scenarios','Comparar escenarios fiscales']

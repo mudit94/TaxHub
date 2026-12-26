@@ -86,7 +86,7 @@ function salaryOfferMarkup(index,code) {
 function renderSalaryComparator(code) {
   const initialCode = byCode.has(code) ? code : 'GB';
   const initialCurrency = byCode.get(initialCode).currency;
-  main.innerHTML = heading('Salary and relocation comparator','Compare your current job with local or international offers, including tax, living costs and moving expenses.') + `
+  main.innerHTML = heading('Job Offer Comparator','Compare take-home pay and living costs to decide whether to accept or negotiate.') + `
     <section class="panel salary-intro"><div><h2>Compare job offers on the same basis</h2><p>Use the current job as your baseline and enter each offer in its own currency. TaxHub compares take-home pay, monthly spending, disposable income and relocation costs in one comparison currency. Your entries stay on this page.</p></div><div class="salary-intro-steps"><span>1. Income and tax</span><span>2. Living costs</span><span>3. Compare savings</span></div></section>
     <form class="salary-comparator-form" id="salary-comparator-form">
       <section class="panel salary-settings"><label>Comparison currency<select name="baseCurrency">${salaryCurrencies.map(currency => `<option value="${currency}"${currency === initialCurrency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>

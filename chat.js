@@ -6,7 +6,7 @@
   const input = form.querySelector('input');
   const suggestions = ['What can I do on TaxHub?', 'What is the current financial year?', 'What records do I need to file?', 'Estimate my take-home pay'];
   const topics = [
-    [/\b(salary comparator|salary comparison|job offers?|compare salaries|cost of living|break even salary|relocation payback)\b/, 'salary-comparator', 'Salary and relocation comparator', 'Compare take-home pay, living costs and one-time relocation expenses for your current job and multiple offers in a common currency.'],
+    [/\b(salary comparator|salary comparison|job offers?|compare salaries|cost of living|break even salary|relocation payback)\b/, 'salary-comparator', 'Job Offer Comparator', 'Compare take-home pay, living costs and one-time relocation expenses for your current job and multiple offers in a common currency.'],
     [/\b(compare quotes|accountant quotes?|accountant fees|tax preparer fees|saved quotes)\b|^quotes?$/, 'quotes', 'Compare accountant quotes', 'Record quotes and compare fees, services and turnaround times.'],
     [/\b(accountants?|ca|cpa|advis[oe]rs?|professional|preparer)\b/, 'advisors', 'Find a CA', 'Choose a country to browse contacts and professional directories.'],
     [/\b(tax deadlines?|filing deadlines?|payment deadlines?|tax calendar|self assessment deadlines?)\b|\b(tax|return|filing|assessment)\b.*\b(due|calendar|deadlines?|dates?)\b|^deadlines?$/, 'deadlines', 'Deadline calendar', 'Choose your filing situation to see relevant payment and filing dates.', deadlineModels],

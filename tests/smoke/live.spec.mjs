@@ -31,6 +31,9 @@ test('production runtime renders tax guides and calculates a real salary estimat
 
 test('live exchange-rate API automatically fills the salary comparator', async ({page}) => {
   await page.goto('/#salary-comparator',{waitUntil:'domcontentloaded'});
+  await expect(page.getByRole('heading',{name:'Job Offer Comparator',exact:true})).toBeVisible();
+  await expect(page.getByText('Compare take-home pay and living costs to decide whether to accept or negotiate.',{exact:true})).toBeVisible();
+  await expect(page.locator('#main-navigation [data-nav="salary-comparator"]')).toHaveText('Job offers');
   const offer = page.locator('.salary-offer').nth(1);
   const responsePromise = page.waitForResponse(response => new URL(response.url()).pathname === '/api/exchange-rates');
   await offer.locator('[name=code]').selectOption('IN');

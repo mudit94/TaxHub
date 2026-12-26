@@ -4,7 +4,7 @@ const searchableFeatures = [
   ['Explore countries','explore','tax rates map country guides'],
   ['Salary tax calculator','calculator','income gross take home salary'],
   ['Compare countries','comparison','comparison tax rates take home'],
-  ['Salary and relocation comparator','salary-comparator','compare job offers salary take-home living costs rent expenses relocation payback break-even moving international local'],
+  ['Job Offer Comparator','salary-comparator','compare job offers salary and relocation comparator take-home living costs rent expenses relocation payback break-even moving international local'],
   ['Tax savings','savings','deductions credits allowances tax relief'],
   ['Tax calendar','deadlines','filing deadlines payment calendar'],
   ['Filing checklist','filing','documents tax return'],
