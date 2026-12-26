@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 
 test.beforeEach(async ({page}) => {
   await page.route('https://**/*', route => route.abort());
@@ -153,9 +154,31 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   await expect(negotiation).toContainText('Minimum salary to negotiate');
   const target = Number((await negotiation.locator('strong').first().innerText()).match(/GBP\s*([\d,.]+)/)[1].replaceAll(',',''));
   expect(target).toBeGreaterThan(80000);
+  const reportActions = page.locator('.salary-report-actions');
+  await reportActions.getByRole('textbox',{name:'Comparison name'}).fill('Relocation test');
+  await reportActions.getByRole('button',{name:'Save comparison'}).click();
+  await expect(reportActions.getByRole('status')).toHaveText('Comparison saved in this browser.');
+  const liveDownload = page.waitForEvent('download');
+  await reportActions.getByRole('button',{name:'Download report'}).click();
+  const liveReport = await liveDownload;
+  expect(liveReport.suggestedFilename()).toBe('relocation-test.txt');
+  const reportText = await readFile(await liveReport.path(),'utf8');
+  expect(reportText).toContain('Financial verdict: Negotiate or review before accepting');
+  expect(reportText).toContain('Financial verdict: Decline the offer');
+  expect(reportText).toContain(`Minimum salary to negotiate: ${new Intl.NumberFormat('en',{style:'currency',currency:'GBP',currencyDisplay:'code'}).format(target)} annual gross`);
   await offer.locator('[name=gross]').fill(String(target));
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','accept');
+  await page.reload();
+  await page.getByText('Saved comparisons',{exact:true}).click();
+  const saved = page.locator('.salary-saved-report');
+  await saved.getByText(/^Relocation test/).click();
+  await expect(saved.locator('pre')).toContainText('Minimum salary to negotiate');
+  const savedDownload = page.waitForEvent('download');
+  await saved.getByRole('button',{name:'Download report'}).click();
+  expect(await readFile(await (await savedDownload).path(),'utf8')).toBe(reportText);
+  await saved.getByRole('button',{name:'Remove saved comparison'}).click();
+  await expect(page.getByText('No saved comparisons yet.')).toBeVisible();
 });
 
 test('financial glossary filters valuation and IR35 terms and paginates', async ({page}) => {

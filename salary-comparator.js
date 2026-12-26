@@ -88,6 +88,7 @@ function renderSalaryComparator(code) {
   const initialCurrency = byCode.get(initialCode).currency;
   main.innerHTML = heading('Job Offer Comparator','Compare take-home pay and living costs to decide whether to accept or negotiate.') + `
     <section class="panel salary-intro"><div><h2>Compare job offers on the same basis</h2><p>Use the current job as your baseline and enter each offer in its own currency. TaxHub compares take-home pay, monthly spending, disposable income and relocation costs in one comparison currency. Your entries stay on this page.</p></div><div class="salary-intro-steps"><span>1. Income and tax</span><span>2. Living costs</span><span>3. Compare savings</span></div></section>
+    <details class="panel salary-saved-reports" id="salary-saved-comparisons"><summary>Saved comparisons</summary><p class="description">Saved reports stay in this browser. Download a copy to use elsewhere.</p><div data-salary-report-list></div><p class="description" data-salary-report-status role="status"></p></details>
     <form class="salary-comparator-form" id="salary-comparator-form">
       <section class="panel salary-settings"><label>Comparison currency<select name="baseCurrency">${salaryCurrencies.map(currency => `<option value="${currency}"${currency === initialCurrency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
         <label>Sensitivity change (%)<input name="sensitivity" type="number" min="1" max="50" step="1" value="10" required><small>Test changes to salary, rent and exchange rates.</small></label>
@@ -104,6 +105,7 @@ function renderSalaryComparator(code) {
   const getRates = form.querySelector('#salary-fetch-rates');
   const status = form.querySelector('#salary-form-status');
   const results = main.querySelector('#salary-results');
+  const saveComparison = mountSalarySavedReports(main.querySelector('#salary-saved-comparisons'));
   let nextOffer = 2;
   const offerCards = () => [...offers.querySelectorAll('.salary-offer')];
   const field = (card,name) => card.querySelector(`[name="${name}"]`);
@@ -446,6 +448,7 @@ function renderSalaryComparator(code) {
     const crossBorder = comparisons.slice(1).some(item => item.country.code !== comparisons[0].country.code);
     const movingNote = crossBorder ? `<section class="panel salary-cross-border"><h3>International move considerations</h3><p>Each estimate uses the destination's available resident tax model. Check the tax year, tax residency, social insurance, pension treatment and any treaty or double-taxation relief before relying on the comparison.</p><div class="actions">${comparisons.slice(1).filter(item => item.country.code !== comparisons[0].country.code).map(item => `<a class="text-link" href="#moving/${item.country.code}">Moving to ${item.country.name} ${icon('arrow')}</a>`).join('')}</div></section>` : '';
     results.innerHTML = renderSalaryComparatorResults(comparisons,base) + movingNote;
+    mountSalaryReportActions(results,comparisons,base,saveComparison);
     if (typeof mountSalaryComparatorCharts === 'function') mountSalaryComparatorCharts(results,comparisons,base);
     results.dataset.calculated = 'true';
     status.textContent = 'Comparison calculated.';

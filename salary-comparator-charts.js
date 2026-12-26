@@ -46,21 +46,29 @@ function salaryCostMarkup(result,baseCurrency) {
   }).join('')}</dl></details>`;
 }
 
-function salaryVerdictMarkup(result,baseCurrency) {
-  if (!result.verdict) return '';
-  const {outcome,reason} = result.verdict;
+function salaryVerdictTitle(outcome) {
+  return {accept:'Accept the offer',review:'Negotiate or review before accepting',decline:'Decline the offer'}[outcome];
+}
+
+function salaryVerdictReason(result,amount) {
+  const {reason} = result.verdict;
   const {decision,relocation} = result;
-  const titles = {accept:'Accept the offer',review:'Negotiate or review before accepting',decline:'Decline the offer'};
-  const reasons = {
+  return {
     'incomplete-expenses':'Complete the rent, utilities, groceries and transportation amounts for both jobs. Enter zero if a cost does not apply.',
     'outside-ir35':'The outside-IR35 calculation covers personal PAYE salary only. Enter expected total take-home after company tax, salary, dividends and costs to assess the full engagement.',
-    'monthly-deficit':`Estimated monthly spending exceeds take-home pay by ${salaryChartAmount(Math.abs(relocation.baseMonthlyDisposable),baseCurrency)}.`,
-    'lower-disposable-income':`You would have ${salaryChartAmount(Math.abs(decision.monthlyDifference),baseCurrency)} less disposable income each month.`,
+    'monthly-deficit':`Estimated monthly spending exceeds take-home pay by ${amount(Math.abs(relocation.baseMonthlyDisposable))}.`,
+    'lower-disposable-income':`You would have ${amount(Math.abs(decision.monthlyDifference))} less disposable income each month.`,
     'no-monthly-gain':'The offer provides no additional monthly disposable income or leaves no monthly financial cushion.',
     'first-year-costs':'The monthly improvement does not provide a positive first-year gain after moving costs, or the first-year budget is negative. Consider negotiating relocation assistance.',
     'sensitivity-risk':'At least one tested change in pay, rent or exchange rates could erase your monthly financial improvement. Review the sensitivity analysis and negotiate a buffer.',
     'financial-gain':'The offer improves monthly and first-year disposable income and maintains a monthly advantage in the tested sensitivity scenarios.'
-  };
+  }[reason];
+}
+
+function salaryVerdictMarkup(result,baseCurrency) {
+  if (!result.verdict) return '';
+  const {outcome,reason} = result.verdict;
+  const {decision,relocation} = result;
   const target = result.negotiation;
   const provisional = reason === 'incomplete-expenses' || reason === 'outside-ir35';
   const currency = relocation.currency;
@@ -68,19 +76,26 @@ function salaryVerdictMarkup(result,baseCurrency) {
     ${Number.isFinite(target.grossAnnual) ? `<strong>${salaryChartAmount(target.grossAnnual,currency)} <small>annual gross</small></strong><p>${salaryChartAmount(target.grossAnnual/12,currency)} gross per month${target.raiseAnnual > 0 ? ` · Ask for at least ${salaryChartAmount(target.raiseAnnual,currency)} more annually.` : ' · The offered salary meets this estimated target.'}</p><p>Estimated take-home at target: ${salaryChartAmount(target.expectedTakeHome,currency)} per month.</p>` : `<strong>${salaryChartAmount(target.takeHomeMonthly,currency)} <small>monthly take-home</small></strong><p>Ask for at least ${salaryChartAmount(target.takeHomeMonthly*12,currency)} annual take-home. A gross salary target requires an applicable complete tax calculation.</p>`}
     <small>Target improves monthly disposable income, covers first-year relocation costs, and allows for the selected ${target.percentage}% sensitivity scenarios where applicable.${provisional ? ' Update the incomplete inputs before relying on this figure.' : ''}</small></div>` : '';
   return `<section class="salary-verdict salary-verdict-${outcome}" data-verdict="${outcome}" aria-label="Financial verdict">
-    <span class="salary-verdict-label">Financial verdict</span><h4>${titles[outcome]}</h4><p>${reasons[reason]}</p>
+    <span class="salary-verdict-label">Financial verdict</span><h4>${salaryVerdictTitle(outcome)}</h4><p>${salaryVerdictReason(result,value => salaryChartAmount(value,baseCurrency))}</p>
     <dl><div><dt>Monthly gain or loss</dt><dd>${salaryChartDifference(decision.monthlyDifference,baseCurrency)}</dd></div><div><dt>First-year gain or loss</dt><dd>${salaryChartDifference(decision.firstYearDifference,baseCurrency)}</dd></div></dl>
     ${negotiation}<small>Based on the income, expenses, exchange rates and tax assumptions entered. Consider career growth, benefits, job security and personal priorities too.</small></section>`;
 }
 
-function salaryOverallVerdictMarkup(results,baseCurrency) {
+function salaryOverallVerdict(results) {
   const offers = results.filter(result => result.verdict);
-  if (offers.length < 2) return '';
+  if (offers.length < 2) return null;
   const recommended = offers.filter(result => result.verdict.outcome === 'accept')
     .sort((a,b) => b.decision.firstYearDifference-a.decision.firstYearDifference || b.decision.monthlyDifference-a.decision.monthlyDifference)[0];
-  const message = recommended ? `Accept ${salaryChartEscape(recommended.label)} on financial grounds` :
+  const message = recommended ? `Accept ${recommended.label} on financial grounds` :
     offers.some(result => result.verdict.outcome === 'review') ? 'Negotiate or review before accepting any offer' : 'Stay with your current job on financial grounds';
-  return `<section class="panel salary-overall-verdict"><h3>Overall financial verdict</h3><strong>${message}</strong><p>${recommended ? `This offer has the highest first-year financial gain among the recommended offers, at ${salaryChartAmount(recommended.decision.firstYearDifference,baseCurrency)} compared with your current job.` : 'Review the individual verdicts and assumptions below.'}</p></section>`;
+  return {message,recommended};
+}
+
+function salaryOverallVerdictMarkup(results,baseCurrency) {
+  const verdict = salaryOverallVerdict(results);
+  if (!verdict) return '';
+  const {message,recommended} = verdict;
+  return `<section class="panel salary-overall-verdict"><h3>Overall financial verdict</h3><strong>${salaryChartEscape(message)}</strong><p>${recommended ? `This offer has the highest first-year financial gain among the recommended offers, at ${salaryChartAmount(recommended.decision.firstYearDifference,baseCurrency)} compared with your current job.` : 'Review the individual verdicts and assumptions below.'}</p></section>`;
 }
 
 function salaryDecisionMarkup(result,baseCurrency) {
