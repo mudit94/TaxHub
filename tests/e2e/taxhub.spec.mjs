@@ -166,6 +166,13 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   expect(reportText).toContain('Financial verdict: Negotiate or review before accepting');
   expect(reportText).toContain('Financial verdict: Decline the offer');
   expect(reportText).toContain(`Minimum salary to negotiate: ${new Intl.NumberFormat('en',{style:'currency',currency:'GBP',currencyDisplay:'code'}).format(target)} annual gross`);
+  const livePdfDownload = page.waitForEvent('download');
+  await reportActions.getByRole('button',{name:'Download PDF'}).click();
+  const livePdf = await livePdfDownload;
+  expect(livePdf.suggestedFilename()).toBe('relocation-test.pdf');
+  const pdfBytes = await readFile(await livePdf.path());
+  expect(pdfBytes.subarray(0,5).toString()).toBe('%PDF-');
+  expect(pdfBytes.toString('latin1')).toMatch(/\/Count [2-9]/);
   await offer.locator('[name=gross]').fill(String(target));
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','accept');
@@ -177,6 +184,11 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   const savedDownload = page.waitForEvent('download');
   await saved.getByRole('button',{name:'Download report'}).click();
   expect(await readFile(await (await savedDownload).path(),'utf8')).toBe(reportText);
+  const savedPdfDownload = page.waitForEvent('download');
+  await saved.getByRole('button',{name:'Download PDF'}).click();
+  const savedPdf = await savedPdfDownload;
+  expect(savedPdf.suggestedFilename()).toBe('relocation-test.pdf');
+  expect((await readFile(await savedPdf.path())).subarray(0,5).toString()).toBe('%PDF-');
   await saved.getByRole('button',{name:'Remove saved comparison'}).click();
   await expect(page.getByText('No saved comparisons yet.')).toBeVisible();
 });

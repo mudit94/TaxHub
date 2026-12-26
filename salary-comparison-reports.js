@@ -50,17 +50,55 @@ function salaryReportText(comparisons,baseCurrency) {
   return lines.join('\n');
 }
 
+function salaryReportFilename(report,extension) {
+  const slug = report.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70);
+  return `${slug || 'taxhub-job-offer-comparison'}.${extension}`;
+}
+
 function downloadSalaryReport(report) {
   const content = `TaxHub Job Offer Comparator\n${report.name}\nCalculated: ${new Date(report.createdAt).toLocaleString()}\n\n${report.text}\n`;
   const url = URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
   const link = document.createElement('a');
-  const slug = report.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70);
   link.href = url;
-  link.download = `${slug || 'taxhub-job-offer-comparison'}.txt`;
+  link.download = salaryReportFilename(report,'txt');
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+
+let salaryPdfLibrary;
+
+function loadSalaryPdf() {
+  if (!salaryPdfLibrary) {
+    salaryPdfLibrary = new Promise((resolve,reject) => {
+      const script = document.createElement('script');
+      script.src = '/taxhub-pdf.js';
+      script.onload = () => window.jspdf?.jsPDF ? resolve(window.jspdf.jsPDF) : reject(new Error('PDF library unavailable'));
+      script.onerror = reject;
+      document.head.append(script);
+    }).catch(error => {
+      salaryPdfLibrary = undefined;
+      throw error;
+    });
+  }
+  return salaryPdfLibrary;
+}
+
+function mountSalaryPdfDownload(button,getReport,status) {
+  button.addEventListener('click',async () => {
+    const report = getReport();
+    button.disabled = true;
+    status.textContent = 'Preparing PDF…';
+    try {
+      const Pdf = await loadSalaryPdf();
+      const pdf = createSalaryReportPdf(Pdf,report);
+      pdf.save(salaryReportFilename(report,'pdf'));
+      status.textContent = 'PDF download started.';
+    } catch {
+      status.textContent = 'The PDF could not be created. Try again or download the text report.';
+    } finally { button.disabled = false; }
+  });
 }
 
 function mountSalarySavedReports(container) {
@@ -82,10 +120,11 @@ function mountSalarySavedReports(container) {
     for (const report of reports) {
       const item = document.createElement('details');
       item.className = 'salary-saved-report';
-      item.innerHTML = '<summary data-no-translate></summary><pre data-no-translate></pre><div class="actions"><button type="button" class="secondary" data-download>Download report</button><button type="button" class="secondary" data-remove>Remove saved comparison</button></div>';
+      item.innerHTML = '<summary data-no-translate></summary><pre data-no-translate></pre><div class="actions"><button type="button" class="primary" data-pdf>Download PDF</button><button type="button" class="secondary" data-download>Download report</button><button type="button" class="secondary" data-remove>Remove saved comparison</button></div>';
       item.querySelector('summary').textContent = `${report.name} · ${new Date(report.createdAt).toLocaleString()}`;
       item.querySelector('pre').textContent = report.text;
       item.querySelector('[data-download]').addEventListener('click',() => downloadSalaryReport(report));
+      mountSalaryPdfDownload(item.querySelector('[data-pdf]'),() => report,status);
       item.querySelector('[data-remove]').addEventListener('click',() => {
         try {
           store(read().filter(item => item.id !== report.id));
@@ -104,7 +143,7 @@ function mountSalarySavedReports(container) {
 function mountSalaryReportActions(results,comparisons,baseCurrency,save) {
   const panel = document.createElement('section');
   panel.className = 'panel salary-report-actions';
-  panel.innerHTML = '<h3>Keep this comparison</h3><label>Comparison name<input type="text" maxlength="80" placeholder="Job offer comparison"></label><div class="actions"><button type="button" class="primary" data-save>Save comparison</button><button type="button" class="secondary" data-download>Download report</button></div><p class="description" role="status"></p>';
+  panel.innerHTML = '<h3>Keep this comparison</h3><label>Comparison name<input type="text" maxlength="80" placeholder="Job offer comparison"></label><div class="actions"><button type="button" class="primary" data-save>Save comparison</button><button type="button" class="secondary" data-pdf>Download PDF</button><button type="button" class="secondary" data-download>Download report</button></div><p class="description" role="status"></p>';
   results.querySelector('h2').after(panel);
   const input = panel.querySelector('input');
   const status = panel.querySelector('[role=status]');
@@ -117,4 +156,5 @@ function mountSalaryReportActions(results,comparisons,baseCurrency,save) {
     } catch { status.textContent = 'Browser storage is unavailable or full. Download the report to keep a copy.'; }
   });
   panel.querySelector('[data-download]').addEventListener('click',() => downloadSalaryReport(report()));
+  mountSalaryPdfDownload(panel.querySelector('[data-pdf]'),report,status);
 }
