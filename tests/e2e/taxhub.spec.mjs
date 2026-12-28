@@ -131,6 +131,23 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   }
   await page.getByRole('button',{name:'Compare job offers'}).click();
   const results = page.locator('.salary-result-card');
+  const summary = page.getByRole('table',{name:'At a glance'});
+  const firstOfferSummary = summary.getByRole('row',{name:/^Offer 1/});
+  const secondOfferSummary = summary.getByRole('row',{name:/^Offer 2/});
+  await expect(summary).toBeVisible();
+  await expect(summary.getByRole('row')).toHaveCount(3);
+  await expect(firstOfferSummary).toContainText('Recommended');
+  await expect(firstOfferSummary).toContainText('Accept the offer');
+  await expect(firstOfferSummary).toContainText(/GBP\s*1,000\.00/);
+  await expect(secondOfferSummary).toContainText('Decline the offer');
+  await expect(secondOfferSummary).toContainText('Not applicable');
+  const scrollRegion = page.locator('.salary-offer-summary-scroll');
+  expect(await scrollRegion.evaluate(element => element.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+  if (await scrollRegion.evaluate(element => element.scrollWidth > element.clientWidth)) {
+    await scrollRegion.focus();
+    await scrollRegion.press('ArrowRight');
+    await expect.poll(() => scrollRegion.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  }
   await expect(results.nth(1).locator('[data-verdict]')).toHaveAttribute('data-verdict','accept');
   await expect(results.nth(2).locator('[data-verdict]')).toHaveAttribute('data-verdict','decline');
   await expect(page.locator('.salary-overall-verdict')).toContainText('Accept Offer 1');
@@ -140,10 +157,14 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   await expect(results.nth(1).locator('[data-verdict]')).toContainText('first-year gain');
   await expect(results.nth(1).locator('[data-negotiation-target]')).toContainText('monthly take-home');
   await expect(page.locator('.salary-overall-verdict')).toContainText('Negotiate or review');
+  await expect(summary.getByText('Recommended',{exact:true})).toHaveCount(0);
+  await expect(firstOfferSummary).toContainText('Negotiate or review before accepting');
+  await expect(firstOfferSummary).toContainText('Monthly take-home');
   await cards.nth(1).locator('[name=expense-transport]').fill('');
   await page.getByRole('button',{name:'Compare job offers'}).click();
   await expect(results.nth(1).locator('[data-verdict]')).toContainText('Complete the rent, utilities, groceries and transportation');
   await expect(results.nth(1).locator('[data-negotiation-target]')).toContainText('Provisional negotiation target');
+  await expect(firstOfferSummary).toContainText('Provisional');
   const offer = cards.nth(1);
   await offer.locator('[name=expense-transport]').fill('100');
   await offer.locator('[name=frequency]').selectOption('annual');
@@ -155,6 +176,9 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   await expect(negotiation).toContainText('Minimum salary to negotiate');
   const target = Number((await negotiation.locator('strong').first().innerText()).match(/GBP\s*([\d,.]+)/)[1].replaceAll(',',''));
   expect(target).toBeGreaterThan(80000);
+  const formattedTarget = new Intl.NumberFormat('en',{style:'currency',currency:'GBP',currencyDisplay:'code'}).format(target);
+  await expect(firstOfferSummary).toContainText(formattedTarget);
+  await expect(firstOfferSummary).toContainText('Annual gross');
   const reportActions = page.locator('.salary-report-actions');
   await reportActions.getByRole('textbox',{name:'Comparison name'}).fill('Relocation test');
   await reportActions.getByRole('button',{name:'Save comparison'}).click();
@@ -166,7 +190,7 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   const reportText = await readFile(await liveReport.path(),'utf8');
   expect(reportText).toContain('Financial verdict: Negotiate or review before accepting');
   expect(reportText).toContain('Financial verdict: Decline the offer');
-  expect(reportText).toContain(`Minimum salary to negotiate: ${new Intl.NumberFormat('en',{style:'currency',currency:'GBP',currencyDisplay:'code'}).format(target)} annual gross`);
+  expect(reportText).toContain(`Minimum salary to negotiate: ${formattedTarget} annual gross`);
   const livePdfDownload = page.waitForEvent('download');
   await reportActions.getByRole('button',{name:'Download PDF'}).click();
   const livePdf = await livePdfDownload;
@@ -177,7 +201,7 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   const firstPage = inflateSync(Buffer.from(pdfBytes.toString('latin1').match(/\nstream\r?\n([\s\S]*?)\r?\nendstream/)[1],'latin1')).toString('latin1').replace(/\u00a0/g,' ');
   expect(firstPage).toContain('At a glance');
   expect(firstPage).toContain('Minimum salary to negotiate');
-  expect(firstPage).toContain(new Intl.NumberFormat('en',{style:'currency',currency:'GBP',currencyDisplay:'code'}).format(target).replace(/\s/g,' '));
+  expect(firstPage).toContain(formattedTarget.replace(/\s/g,' '));
   expect(firstPage).toContain('Decline the offer');
   await offer.locator('[name=gross]').fill(String(target));
   await page.getByRole('button',{name:'Compare job offers'}).click();

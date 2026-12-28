@@ -28,7 +28,7 @@ function salaryReportText(comparisons,baseCurrency) {
         `Relocation payback: ${Number.isFinite(decision.paybackMonths) ? `${decision.paybackMonths.toFixed(1)} months` : 'No payback from higher monthly disposable income'}`);
     }
     if (negotiation) {
-      if (['incomplete-expenses','outside-ir35'].includes(verdict.reason)) lines.push('Provisional target. Update incomplete inputs before relying on this figure.');
+      if (salaryNegotiationIsProvisional(verdict)) lines.push('Provisional target. Update incomplete inputs before relying on this figure.');
       if (Number.isFinite(negotiation.grossAnnual)) {
         lines.push(`Minimum salary to negotiate: ${amount(negotiation.grossAnnual)} annual gross (${amount(negotiation.grossAnnual/12)} per month)`,
           `Additional annual gross salary required: ${amount(negotiation.raiseAnnual)}`,

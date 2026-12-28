@@ -44,6 +44,23 @@
 .salary-negotiation>strong{font-size:clamp(19px,2.4vw,25px);color:var(--ink);overflow-wrap:anywhere}
 .salary-negotiation>strong small{font-weight:500;font-size:12px}
 .salary-overall-verdict{display:grid;gap:7px}.salary-overall-verdict strong{font-size:19px}.salary-overall-verdict p{margin:0}
+.salary-offer-summary{--summary-green:#087953;min-width:0;container-type:inline-size}
+.salary-offer-summary h3{margin:0}
+.salary-offer-summary-scroll{margin-top:12px;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.salary-offer-summary-scroll:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.salary-offer-summary table{width:100%;min-width:40rem;border-spacing:0;font-size:13px;text-align:start}
+.salary-offer-summary th,.salary-offer-summary td{padding:12px;border-block-end:1px solid var(--line);vertical-align:top}
+.salary-offer-summary tbody tr:last-child>*{border-block-end:0}
+.salary-offer-summary thead th{background:var(--bg);color:var(--muted)}
+.salary-offer-summary tbody th{position:sticky;inset-inline-start:0;min-width:7.5rem;background:var(--surface);border-inline-end:1px solid var(--line)}
+.salary-offer-summary td{font-variant-numeric:tabular-nums}
+.salary-offer-summary .salary-summary-recommended>*{background:color-mix(in srgb,var(--surface) 91%,var(--summary-green))}
+[data-theme=dark] .salary-offer-summary{--summary-green:#65d5a7}
+.salary-offer-summary small{display:block;margin-top:4px;color:var(--muted)}
+.salary-offer-summary .salary-recommendation-badge{color:var(--summary-green);font-weight:800}
+.salary-summary-verdict{color:var(--verdict-color);font-weight:750}
+.salary-offer-summary .salary-offer-summary-scroll-hint{display:none}
+@container (width < 40rem){.salary-offer-summary .salary-offer-summary-scroll-hint{display:block}}
 .salary-result-metrics{margin:0;display:grid;gap:0}
 .salary-result-metrics>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .salary-result-metrics dt{color:var(--muted)}
