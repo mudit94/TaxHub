@@ -51,6 +51,12 @@ test('tax deadline calendar filters employment, navigates dates and exports a se
   await expect(calendar).toHaveText(month);
   const form = page.locator('#personal-deadline-form');
   await form.locator('[name=date]').fill('2028-02-20');
+  await form.locator('[name=event]').evaluate(select => {
+    select.add(new Option('Unlisted event','unlisted audit value',false,true));
+  });
+  await form.getByRole('button',{name:'Add confirmed date'}).click();
+  await expect(calendar).toHaveText(month);
+  await expect(page.getByRole('heading',{name:'Unlisted event'})).toHaveCount(0);
   await form.locator('[name=event]').selectOption('Payment deadline');
   await form.getByRole('button',{name:'Add confirmed date'}).click();
   await expect(calendar).toHaveText('February 2028');

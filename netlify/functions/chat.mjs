@@ -36,7 +36,4 @@ export default async function chat(request) {
   return Response.json(reply, {status, headers});
 }
 
-export const config = {
-  path: '/api/chat',
-  rateLimit: {windowLimit: 12, windowSize: 60, aggregateBy: ['ip']}
-};
+export const config = {path: '/api/chat'};

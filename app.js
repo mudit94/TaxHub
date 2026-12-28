@@ -77,7 +77,7 @@ function listPagination({page, pageSize, pageCount, key, itemLabel, navLabel}) {
   </div>`;
 }
 function renderExplore() {
-  const query = normalize(search.value);
+  const query = normalizeSearchQuery(search.value);
   const paginated = Boolean(query || browsing || region !== 'All regions');
   const list = (paginated ? countries : featured.map(code => byCode.get(code))).filter(country => (region === 'All regions' || country.region === region) && (!query || matches(country,query)));
   const title = query ? 'Search results' : paginated ? 'Explore countries' : 'Popular countries';
@@ -185,8 +185,8 @@ function renderAdvisors(country, initialQuery = '') {
   main.innerHTML = heading(country ? `Find a CA in ${country.name}` : 'Find a tax professional', `Search individual professional profiles, accounting firms and directory referrals for ${coveredCountries} of ${countries.length} jurisdictions. Check credentials, services and availability before engaging any contact.`, `<a class="secondary" href="#quotes${country ? '/' + country.code : ''}">Compare quotes ${icon('arrow')}</a>`) +
     `<section class="panel advisor-filters" aria-label="Filter professional profiles">
       <label>Country or jurisdiction served<select id="advisor-country"><option value="">All listed countries</option>${countries.map(item => `<option value="${item.code}" ${item === country ? 'selected' : ''}>${item.name}</option>`).join('')}</select></label>
-      <label>Search profiles<input type="search" id="advisor-query" placeholder="Name, city, firm or specialty"></label>
-      <label>Location<input type="search" id="advisor-location-filter" placeholder="City or region"></label>
+      <label>Search profiles<input type="search" id="advisor-query" maxlength="${searchInputLimit}" placeholder="Name, city, firm or specialty"></label>
+      <label>Location<input type="search" id="advisor-location-filter" maxlength="${searchInputLimit}" placeholder="City or region"></label>
       <label>Reported qualification<select id="advisor-qualification-filter"><option value="">Any qualification or contact</option><option value="chartered">Chartered accountant / CA</option><option value="certified">Certified or public accountant / CPA</option><option value="acca">ACCA / FCCA</option><option value="other">Other individually reported credentials</option><option value="referral">Referral, firm or unconfirmed credential</option></select></label>
       <label>Reported specialty<select id="advisor-specialty-filter"><option value="">Any specialty</option><option value="tax">Tax</option><option value="audit">Audit</option><option value="accounting">Accounting / bookkeeping</option><option value="business">Financial / business advisory</option></select></label>
       <label>Public contact details<select id="advisor-contact-filter"><option value="">Any contact details</option><option value="email">Email listed</option><option value="linkedin">LinkedIn profile listed</option><option value="both">Email and LinkedIn listed</option><option value="quote">Quote request available</option></select></label>
@@ -197,7 +197,7 @@ function renderAdvisors(country, initialQuery = '') {
     renderAdvisorDirectories(country);
 
   const searchProfiles = main.querySelector('#advisor-query');
-  searchProfiles.value = initialQuery;
+  searchProfiles.value = initialQuery.slice(0,searchInputLimit);
   const count = main.querySelector('#advisor-profile-count');
   const results = main.querySelector('#advisor-profile-results');
   const pagination = main.querySelector('#advisor-pagination');
@@ -210,13 +210,14 @@ function renderAdvisors(country, initialQuery = '') {
   let page = 1;
   let pageSize = listPageSizes[0];
   function showProfiles() {
-    const words = normalize(searchProfiles.value).split(/\s+/).filter(Boolean);
+    const words = normalizeSearchQuery(searchProfiles.value).split(/\s+/).filter(Boolean);
+    const locationQuery = normalizeSearchQuery(locationFilter.value);
     const matches = list.filter(person => {
       const location = byCode.get(person.country);
       const details = normalize([person.name,person.title,person.city,person.firm,location?.name,location?.aliases].filter(Boolean).join(' '));
       const city = normalize([person.city,location?.name,location?.region].filter(Boolean).join(' '));
       return words.every(word => details.includes(word)) &&
-        city.includes(normalize(locationFilter.value)) &&
+        city.includes(locationQuery) &&
         advisorMatchesQualification(person,qualificationFilter.value) &&
         advisorMatchesSpecialty(person,specialtyFilter.value) &&
         advisorMatchesContact(person,contactFilter.value);
@@ -277,9 +278,11 @@ let routeRender = 0;
 function render() {
   const request = ++routeRender;
   const hash = location.hash;
-  const [view,code,parameter] = hash.slice(1).split('/');
+  const [view,code,parameter = ''] = hash.slice(1).split('/',3);
   let initialQuery = '';
-  try { initialQuery = decodeURIComponent(parameter || ''); } catch { /* Malformed deep link. */ }
+  if (parameter.length <= searchInputLimit * 12) {
+    try { initialQuery = decodeURIComponent(parameter).slice(0,searchInputLimit); } catch { /* Malformed deep link. */ }
+  }
   const country = byCode.get(code);
   const route = (view === 'country' ? country : Object.hasOwn(routeFeatures,view) || ['saved','dashboard'].includes(view)) ? view : 'explore';
   window.taxHubView = {
@@ -331,7 +334,7 @@ function renderRoute(route,country,code,initialQuery) {
 search.addEventListener('input', () => { countryPage = 1; renderExplore(); });
 document.querySelector('#search-form').addEventListener('submit', event => {
   event.preventDefault();
-  const query = normalize(search.value);
+  const query = normalizeSearchQuery(search.value);
   const exact = query && countries.find(country => normalize(country.name) === query ||
     (typeof immediateTranslation === 'function' && normalize(immediateTranslation(translationLocale(),country.name) || country.name) === query) ||
     country.code.toLowerCase() === query || normalize(country.aliases) === query);

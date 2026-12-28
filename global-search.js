@@ -1,4 +1,10 @@
 // Search across the public site index. No user-entered calculator or quote data is indexed.
+const searchInputLimit = 160;
+
+function normalizeSearchQuery(value) {
+  return normalize(value.slice(0,searchInputLimit));
+}
+
 const searchableFeatures = [
   ['Personal dashboard','dashboard','recent calculations favorites overview'],
   ['Explore countries','explore','tax rates map country guides'],
@@ -30,7 +36,7 @@ function globalSearchEntries(includeFeatureData = true) {
 }
 
 function globalSearchResults(query, index = globalSearchEntries()) {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const words = normalizeSearchQuery(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const exact = words.join(' ');
   return index.map(entry => {
@@ -59,6 +65,7 @@ function initializeGlobalSearch() {
   const dialogInput = searchDialog.querySelector('#global-search-query');
 
   function connect(input, results, floating) {
+    input.maxLength = searchInputLimit;
     const listId = results.id;
     input.setAttribute('autocomplete','off');
     input.setAttribute('role','combobox');
@@ -95,7 +102,7 @@ function initializeGlobalSearch() {
       else location.hash = target;
     }
     function update() {
-      if (!input.value.trim()) { close(); return; }
+      if (!input.value.slice(0,searchInputLimit).trim()) { close(); return; }
       if (!featureIndex) {
         featureIndex = Promise.all(['glossary','advisors'].map(loadTaxHubFeature))
           .then(() => {

@@ -111,6 +111,7 @@ function deadlineCalendarText(code, entries) {
 }
 
 const deadlineDownloadHelp = 'Choose a country and employment type. Select the deadlines that apply and click “Download selected dates”, or click “Download all dates shown”. Import the downloaded .ics file into your calendar.';
+const personalDeadlineTypes = ['Filing deadline','Payment deadline','Advance tax instalment','Other tax obligation'];
 
 function deadlineCalendarDays(year, month) {
   const first = new Date(Date.UTC(year,month,1));
@@ -131,7 +132,7 @@ function renderDeadlines(code) {
       <label>Employment type<select id="deadline-employment"><option value="both">All individuals</option><option value="employee">Employee</option><option value="self">Self-employed</option>${code === 'GB' ? ukContractOptions() : ''}</select></label>
       <p class="description">${scope}</p>
       <div class="actions">${ext(planningSource(code).office,planningSource(code).guidance)}</div>
-      <form id="personal-deadline-form" class="actions"><label>Confirmed date<input required type="date" name="date"></label><label>Event<select name="event"><option>Filing deadline</option><option>Payment deadline</option><option>Advance tax instalment</option><option>Other tax obligation</option></select></label><button class="secondary" type="submit">Add confirmed date</button></form>
+      <form id="personal-deadline-form" class="actions"><label>Confirmed date<input required type="date" name="date"></label><label>Event<select name="event">${personalDeadlineTypes.map(title => `<option>${title}</option>`).join('')}</select></label><button class="secondary" type="submit">Add confirmed date</button></form>
     </section>
     ${code === 'GB' ? `<section class="panel directory" id="uk-contract-deadlines" hidden>
       <h2>Contractor deadlines</h2><p id="uk-contract-deadline-note"></p>
@@ -224,9 +225,10 @@ function renderDeadlines(code) {
   main.querySelector('#personal-deadline-form').addEventListener('submit', event => {
     event.preventDefault();
     const {date, event: kind} = event.currentTarget.elements;
-    if (!date.value || !/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return;
-    const id = `personal-${date.value}-${kind.selectedIndex}`;
-    if (!sorted.some(entry => entry.id === id)) sorted.push({id,date:date.value,title:kind.value,audience:'both',detail:'Date entered by you. Confirm it with the tax authority.',source:planningSource(code).guidance});
+    const type = personalDeadlineTypes.indexOf(kind.value);
+    if (type < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return;
+    const id = `personal-${date.value}-${type}`;
+    if (!sorted.some(entry => entry.id === id)) sorted.push({id,date:date.value,title:personalDeadlineTypes[type],audience:'both',detail:'Date entered by you. Confirm it with the tax authority.',source:planningSource(code).guidance});
     sorted.sort((a,b) => a.date.localeCompare(b.date));
     monthDate = new Date(date.value.slice(0,7) + '-01T00:00:00Z');
     selectedDate = date.value;
@@ -242,13 +244,24 @@ function renderDeadlines(code) {
         ? 'Check whether you need Self Assessment in addition to umbrella payroll. The dates below apply only if you have that obligation.'
         : 'These calendar dates apply to your personal Self Assessment if required. An intermediary’s company accounts, Corporation Tax payment, and Company Tax Return have separate deadlines based on its accounting period and circumstances. Check those dates before adding them to your calendar.';
     }
-    list.innerHTML = getVisible().map(({id,date,title,detail,source}) => `<article class="card deadline-event">
-      <time class="deadline-date savings-audience" datetime="${date}">${dateFormat.format(new Date(date))}</time>
-      <div><h3>${title}</h3><p>${detail}</p><div class="source-row">${ext('Official guidance',deadlineSourceUrl(source))}</div></div>
-      <label class="deadline-checkbox"><input type="checkbox" value="${id}" aria-label="Select ${title}"><span>Select</span></label>
-    </article>`).join('');
-    if (!getVisible().length) list.innerHTML = '<p class="description">No dates are listed for this selection. Choose another month, show all dates, or add a confirmed date.</p>';
-    allButton.disabled = !getVisible().length;
+    const visible = getVisible();
+    list.replaceChildren(...visible.map(({id,date,title,detail,source}) => {
+      const card = document.createElement('article');
+      card.className = 'card deadline-event';
+      card.innerHTML = '<time class="deadline-date savings-audience"></time><div><h3></h3><p></p><div class="source-row"></div></div><label class="deadline-checkbox"><input type="checkbox"><span>Select</span></label>';
+      const time = card.querySelector('time');
+      time.dateTime = date;
+      time.textContent = dateFormat.format(new Date(date));
+      card.querySelector('h3').textContent = title;
+      card.querySelector('p').textContent = detail;
+      card.querySelector('.source-row').innerHTML = ext('Official guidance',deadlineSourceUrl(source));
+      const checkbox = card.querySelector('input');
+      checkbox.value = id;
+      checkbox.setAttribute('aria-label',`Select ${title}`);
+      return card;
+    }));
+    if (!visible.length) list.innerHTML = '<p class="description">No dates are listed for this selection. Choose another month, show all dates, or add a confirmed date.</p>';
+    allButton.disabled = !visible.length;
     selectedButton.disabled = true;
     status.textContent = 'Import the .ics file into your calendar. Select only the dates that apply to you.';
   }

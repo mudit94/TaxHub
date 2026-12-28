@@ -186,7 +186,7 @@ function renderGlossary(initialTopic, initialQuery = '') {
   main.innerHTML = heading('Financial glossary','Look up terms used across the finance industry, from financial statements and valuation to investing, banking, risk and tax.',
     valuation ? '<a class="secondary" href="#glossary">Browse all topics</a>' : '<a class="secondary" href="#glossary/valuation">Browse valuation terms</a>') +
     `<section class="panel glossary-controls" aria-label="Filter glossary">
-      <label>Search terms<input id="glossary-query" type="search" placeholder="Try EBITDA, ETF or working capital"></label>
+      <label>Search terms<input id="glossary-query" type="search" maxlength="${searchInputLimit}" placeholder="Try EBITDA, ETF or working capital"></label>
       <label>Topic<select id="glossary-topic"><option value="">All topics</option>${Object.keys(glossaryGroups).map(group => `<option>${group}</option>`).join('')}</select></label>
     </section>
     <p id="glossary-count" class="description list-page-status" role="status" tabindex="-1"></p>
@@ -208,14 +208,14 @@ function renderGlossary(initialTopic, initialQuery = '') {
   const input = main.querySelector('#glossary-query');
   const topic = main.querySelector('#glossary-topic');
   if (valuation) topic.value = 'Valuation';
-  if (initialTopic === 'search') input.value = initialQuery;
+  if (initialTopic === 'search') input.value = initialQuery.slice(0,searchInputLimit);
   const count = main.querySelector('#glossary-count');
   const results = main.querySelector('#glossary-results');
   const pagination = main.querySelector('#glossary-pagination');
   let page = 1;
   let pageSize = listPageSizes[0];
   function showTerms() {
-    const words = normalize(input.value).split(/\s+/).filter(Boolean);
+    const words = normalizeSearchQuery(input.value).split(/\s+/).filter(Boolean);
     const terms = glossaryTerms.filter(entry => {
       if (topic.value && entry.group !== topic.value) return false;
       const title = typeof translatedSearchText === 'function' ? translatedSearchText(entry.term) : entry.term;

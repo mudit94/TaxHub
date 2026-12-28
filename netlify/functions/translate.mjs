@@ -31,4 +31,4 @@ export default async function translate(request) {
   return Response.json(result, {status, headers});
 }
 
-export const config = {path: '/api/translate', rateLimit: {windowLimit: 40, windowSize: 60, aggregateBy: ['ip']}};
+export const config = {path: '/api/translate'};

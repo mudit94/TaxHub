@@ -62,6 +62,28 @@ test('browse, paginate, search and persist a favorite country', async ({page}) =
   await expect(page.getByRole('button',{name:'Remove India from favorites'})).toBeVisible();
 });
 
+test('search and tax-band inputs bound long values', async ({page}) => {
+  const prefix = 'a'.repeat(160);
+  await page.goto('/#explore');
+  const countrySearch = page.locator('#search');
+  await expect(countrySearch).toHaveAttribute('maxlength','160');
+  await countrySearch.fill(prefix + 'end');
+  await expect(countrySearch).toHaveValue(prefix);
+  await page.getByRole('button',{name:'Search TaxHub'}).click();
+  await expect(page.locator('#global-search-query')).toHaveAttribute('maxlength','160');
+
+  await page.goto('/?test=glossary#glossary/search/' + prefix + 'end');
+  await expect(page.locator('#glossary-query')).toHaveValue(prefix);
+  await expect(page.locator('#glossary-query')).toHaveAttribute('maxlength','160');
+  await page.goto('/#advisors/GB/' + prefix + 'end');
+  await expect(page.locator('#advisor-query')).toHaveValue(prefix);
+  await expect(page.locator('#advisor-location-filter')).toHaveAttribute('maxlength','160');
+
+  await page.goto('/#calculator/TW');
+  const bands = page.locator('#local-tax-form [name=bands]');
+  await expect(bands).toHaveAttribute('maxlength','6000');
+});
+
 test('India tax calculator handles salary in lakhs, rebate, marginal band and saved scenarios', async ({page}) => {
   await page.goto('/#calculator/IN');
   const form = page.locator('#tax-form');

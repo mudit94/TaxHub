@@ -295,7 +295,7 @@ function renderLocalRateCalculator(code) {
         <div class="calc-wide calc-savings"><h3>Standard reliefs</h3><p id="local-relief-note"></p><button class="secondary" type="button" id="reset-local-reliefs">Reset to automatic amounts</button></div>
         <label>Tax already paid (annual, optional)<input name="taxPaid" type="number" min="0" step="any" placeholder="Leave blank to skip"></label>
         ${taxBandMarkup()}
-        <label class="calc-wide">Local marginal tax bands<textarea name="bands" rows="${Math.max(5,Math.min(12,preset.bands.length))}" required placeholder="10000 0&#10;30000 10&#10;* 20">${presetBands}</textarea><small>One cumulative annual income limit and marginal percentage per line. Use * for the final unlimited band. ${preset.bands.some(band => band.length === 3) ? 'The third column is the fixed annual tax at the lower threshold. ' : ''}You can edit these rates if the local rules differ.</small></label>
+        <label class="calc-wide">Local marginal tax bands<textarea name="bands" rows="${Math.max(5,Math.min(12,preset.bands.length))}" maxlength="${taxBandTextLimit}" required placeholder="10000 0&#10;30000 10&#10;* 20">${presetBands}</textarea><small>One cumulative annual income limit and marginal percentage per line. Use * for the final unlimited band. ${preset.bands.some(band => band.length === 3) ? 'The third column is the fixed annual tax at the lower threshold. ' : ''}You can edit these rates if the local rules differ. Enter up to ${taxBandRowLimit} bands.</small></label>
         ${presetBands && !preset.verified ? '<label class="calc-check calc-wide"><input type="checkbox" name="reviewedRates" required><span>I have checked that these annual bands apply to my tax year, currency and employment type.</span></label>' : ''}
         <div class="calc-wide"><button class="primary" type="submit">${icon('calculator')} Calculate tax and savings</button></div>
       </form></section><section class="panel calc-results" id="tax-results" aria-live="polite"><h2>Your estimate</h2><p>Enter income and local rates to calculate estimated tax.</p></section></div>
@@ -332,7 +332,9 @@ function renderLocalRateCalculator(code) {
     } catch { target.textContent = 'Enter valid annual bands to see your rate'; }
   }
   function refreshLocalSource() {
-    const manual = fields.taxYear.value !== preset.year || fields.currency.value !== preset.currency || fields.bands.value.trim() !== presetBands.trim() || (preset.salaryOnly && fields.employment.value === 'self');
+    const manual = fields.taxYear.value !== preset.year || fields.currency.value !== preset.currency ||
+      fields.bands.value.length > taxBandTextLimit || fields.bands.value.trim() !== presetBands.trim() ||
+      (preset.salaryOnly && fields.employment.value === 'self');
     main.querySelector('#local-source-status').innerHTML = taxSourceMarkup(taxSourceInfo(null,manual ? {...preset,year:undefined} : preset,manual));
   }
   main.querySelector('#calculator-country').addEventListener('change',event => location.hash = 'calculator/' + event.target.value);

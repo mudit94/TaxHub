@@ -133,6 +133,10 @@ test('local-rate calculator handles progressive and flat schedules and rejects i
   for (const bands of ['', '10000 10', '10000 10\n5000 20\n* 30', '* 101']) {
     assert.throws(() => run(`parseLocalTaxBands(${JSON.stringify(bands)})`));
   }
+  assert.throws(() => run('parseLocalTaxBands(" ".repeat(taxBandTextLimit) + "* 15")'), /characters/);
+  const bands = Array.from({length:99},(_,index) => `${index + 1} 10`).join('\n');
+  assert.equal(run(`parseLocalTaxBands(${JSON.stringify(bands + '\n* 20')}).length`),100);
+  assert.throws(() => run(`parseLocalTaxBands(${JSON.stringify(bands + '\n100 10\n* 20')})`), /no more than 100 tax bands/);
   assert.equal(run('calculatorCountryPicker("BR").match(/<option /g).length'),run('countries.length'));
 });
 

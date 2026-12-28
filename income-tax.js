@@ -263,9 +263,14 @@ function calculatorBaselineLiability(model,inputs) {
   return incomeTax + contribution;
 }
 
+const taxBandTextLimit = 6000;
+const taxBandRowLimit = 100;
+
 function parseLocalTaxBands(value) {
+  if (value.length > taxBandTextLimit) throw new Error(`Enter no more than ${taxBandTextLimit.toLocaleString('en')} characters for the tax bands.`);
   const lines = value.trim().split(/\r?\n/).filter(line => line.trim());
   if (!lines.length) throw new Error('Enter at least one local tax band.');
+  if (lines.length > taxBandRowLimit) throw new Error(`Enter no more than ${taxBandRowLimit} tax bands.`);
   let previous = 0;
   const usesFixedTax = lines[0].trim().split(/\s+/).length === 3;
   return lines.map((line,index) => {
