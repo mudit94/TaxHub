@@ -1,4 +1,4 @@
-(() => {
+function initializeTaxHubChat() {
   const panel = document.querySelector('#chat-panel');
   const toggle = document.querySelector('#chat-toggle');
   const log = document.querySelector('#chat-log');
@@ -310,4 +310,5 @@
     if (event.target.matches('button')) ask(event.target.dataset.question || event.target.textContent);
   };
   form.onsubmit = event => { event.preventDefault(); ask(input.value.trim()); };
-})();
+  show(true);
+}

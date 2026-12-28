@@ -1,7 +1,3 @@
-function planningCountryOptions(selected) {
-  return countries.map(({code,name}) => `<option value="${code}"${code === selected ? ' selected' : ''}>${name}</option>`).join('');
-}
-
 function planningYear(code) {
   return worldwidePlanningSchedules[code]?.[0] || taxModels[code]?.year || 'Confirm the applicable tax year';
 }

@@ -2,6 +2,40 @@ import {test, expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {inflateSync} from 'node:zlib';
 
+test('feature scripts load when needed and a slow route cannot overwrite a newer page',async ({page}) => {
+  const features = [];
+  page.on('request',request => {
+    const match = new URL(request.url()).pathname.match(/^\/taxhub-features\/(.+)\.js$/);
+    if (match) features.push(match[1]);
+  });
+  let releaseCalculator;
+  const calculatorReady = new Promise(resolve => { releaseCalculator = resolve; });
+  await page.route('**/taxhub-features/calculator.js?*',async route => {
+    await calculatorReady;
+    await route.continue();
+  });
+  try {
+    await page.goto('/#explore');
+    await expect(page.getByRole('button',{name:'View all countries'})).toBeVisible();
+    expect(features).toEqual([]);
+    await page.evaluate(() => { location.hash = 'calculator/IN'; });
+    await expect.poll(() => features.includes('calculator')).toBe(true);
+    await page.evaluate(() => { location.hash = 'glossary'; });
+    await expect(page.locator('#glossary-query')).toBeVisible();
+    const loaded = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/calculator.js'));
+    releaseCalculator();
+    await loaded;
+    await expect(page.locator('#glossary-query')).toBeVisible();
+    await page.evaluate(() => { location.hash = 'calculator/IN'; });
+    await expect(page.locator('#tax-form')).toBeVisible();
+    expect(features.filter(name => name === 'calculator')).toHaveLength(1);
+    expect(features).not.toContain('salary-comparator');
+    expect(features).not.toContain('chat');
+  } finally {
+    releaseCalculator();
+  }
+});
+
 test.beforeEach(async ({page}) => {
   await page.route('https://**/*', route => route.abort());
   await page.route('**/api/chat', route => route.fulfill({json:{enabled:false}}));

@@ -64,6 +64,10 @@ const guides = {
   IN: {slug:'india', authority:['Income Tax Department','https://www.incometax.gov.in/iec/foportal/'], rates:['30%','Varies','Multiple'], labels:['Top slab before add-ons','Corporate income tax','GST rates'], notes:['India uses income slabs. The applicable thresholds and deductions depend on the tax regime, and surcharge and cess can increase the total amount.','Company rates depend on factors such as company type, turnover and the tax regime it uses. Surcharge and cess can also apply.','GST uses multiple rates. The correct rate depends on the classification of the goods or services.'], directory:['ICAI CA Connect','https://caconnect.icai.org/']},
   DE: {slug:'germany', authority:['Federal Central Tax Office','https://www.bzst.de/EN/Home/home_node.html'], rates:['45%','15%','19%'], labels:['Top income tax','Base corporation tax','Standard VAT'], notes:['Personal income tax is progressive. A solidarity surcharge or church tax may apply based on your circumstances.','The base corporation rate is 15%, plus a solidarity surcharge. Municipal trade tax also matters and varies by location.','The standard VAT rate is 19%. A 7% rate applies to certain goods and services.'], directory:['German chamber of tax advisers directory','https://www.bstbk.de/de/steuerberaterverzeichnis']}
 };
+function planningCountryOptions(selected) {
+  return countries.map(({code,name}) => `<option value="${code}"${code === selected ? ' selected' : ''}>${name}</option>`).join('');
+}
+
 const advisors = [
   {country:'GB', name:'Marul Chandak', title:'UK business partner · Lease accounting', firm:'LeazeOn', email:'marul.chandak@leazeon.com', linkedin:'marulchandak', source:'https://uk.linkedin.com/in/eshu-gupta', sourceLabel:'Public role announcement', note:'UK business contact. Professional credential confirmation pending.', quote:false},
   {country:'GB', city:'London', name:'Jon Dell', title:'Chartered accountant (ACA) · Personal tax and company accounts', firm:'Jon Ieuan Dell Limited', email:'hello@jdell.co.uk', linkedin:'jondell', source:'https://www.jdell.co.uk/', registry:'https://find.icaew.com/firms/london/jon-leuan-dell-limited/1FNQ1U'},

@@ -118,10 +118,6 @@ for (const {code,name} of countries) {
 let filingEmployment = 'employee';
 const filingProgress = new Map();
 
-function filingChecklistLink(code) {
-  return `<a class="secondary" href="#filing/${code}">Filing checklist</a>`;
-}
-
 function getFilingProgress(key, steps) {
   if (filingProgress.has(key)) return filingProgress.get(key);
   let saved = [];

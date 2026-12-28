@@ -17,14 +17,14 @@ const searchableFeatures = [
   ['Favorites','saved','saved countries bookmark']
 ];
 
-function globalSearchEntries() {
+function globalSearchEntries(includeFeatureData = true) {
   return [
     ...countries.map(country => ({title:country.name, category:'Country', description:country.region,
       path:'country/' + country.code, terms:country.code + ' ' + country.aliases})),
     ...searchableFeatures.map(([title,path,terms]) => ({title, category:'Tool', description:'TaxHub tool',path,terms})),
-    ...glossaryTerms.map(entry => ({title:entry.term,category:'Glossary',description:entry.group,
+    ...(includeFeatureData ? glossaryTerms : []).map(entry => ({title:entry.term,category:'Glossary',description:entry.group,
       path:'glossary/search/' + encodeURIComponent(entry.term),terms:entry.definition})),
-    ...advisors.map(person => ({title:person.name,category:'Accountant',description:[person.firm,person.city,countries.find(country => country.code === person.country)?.name].filter(Boolean).join(' · '),
+    ...(includeFeatureData ? advisors : []).map(person => ({title:person.name,category:'Accountant',description:[person.firm,person.city,countries.find(country => country.code === person.country)?.name].filter(Boolean).join(' · '),
       path:'advisors/' + (person.country || 'all') + '/' + encodeURIComponent(person.name),terms:[person.title,person.firm,person.city].filter(Boolean).join(' ')}))
   ];
 }
@@ -44,7 +44,8 @@ function globalSearchResults(query, index = globalSearchEntries()) {
 }
 
 function initializeGlobalSearch() {
-  const index = globalSearchEntries();
+  let index = globalSearchEntries(false);
+  let featureIndex;
   const popup = document.createElement('div');
   popup.className = 'global-search-popup';
   popup.id = 'search-suggestions';
@@ -67,6 +68,7 @@ function initializeGlobalSearch() {
     results.setAttribute('role','listbox');
     let entries = [];
     let active = -1;
+    let waitingForIndex = false;
     function close() {
       results.hidden = true;
       input.setAttribute('aria-expanded','false');
@@ -93,10 +95,27 @@ function initializeGlobalSearch() {
       else location.hash = target;
     }
     function update() {
+      if (!input.value.trim()) { close(); return; }
+      if (!featureIndex) {
+        featureIndex = Promise.all(['glossary','advisors'].map(loadTaxHubFeature))
+          .then(() => {
+            index = globalSearchEntries();
+            return true;
+          }, () => {
+            featureIndex = undefined;
+            return false;
+          });
+      }
+      if (!waitingForIndex) {
+        waitingForIndex = true;
+        featureIndex.then(ready => {
+          if (!ready) waitingForIndex = false;
+          if (ready && input === document.activeElement) update();
+        });
+      }
       entries = globalSearchResults(input.value,index);
       active = -1;
       results.replaceChildren();
-      if (!input.value.trim()) { close(); return; }
       if (!entries.length) {
         const empty = document.createElement('p');
         empty.className = 'description search-empty';

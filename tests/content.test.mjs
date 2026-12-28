@@ -14,8 +14,8 @@ const context = vm.createContext({
   document: {querySelector: () => ({querySelector: () => ({textContent: 'TaxHub guidance'})})}
 });
 const run = code => vm.runInContext(code, context);
-for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
-  'filing', 'deadlines', 'scenarios', 'moving', 'global-search', 'chat-content']) {
+for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'income-tax', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
+  'filing', 'deadlines', 'scenario-storage', 'scenarios', 'moving', 'global-search', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
 run("const byCode = new Map(countries.map(country => [country.code, country]));");

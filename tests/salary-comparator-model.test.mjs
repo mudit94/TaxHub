@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import vm from 'node:vm';
 
 const context = vm.createContext({});
-for (const file of ['data','tax-schedules','tax-reliefs','ir35','calculator','comparison','salary-comparator-model','salary-relocation','salary-comparator-charts']) {
+for (const file of ['data','tax-schedules','tax-reliefs','ir35','income-tax','tax-estimate-ui','salary-comparator-model','salary-relocation','salary-comparator-charts']) {
   vm.runInContext(readFileSync(new URL(`../${file}.js`,import.meta.url),'utf8'),context);
 }
 const evaluate = source => JSON.parse(JSON.stringify(vm.runInContext(source,context)));

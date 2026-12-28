@@ -41,6 +41,22 @@ function card(country) {
   return `<article class="card"><div class="card-top"><div class="card-head">${flag(country)}<div><h3><a href="#country/${country.code}">${country.name}</a></h3><p>${country.region}</p></div></div>${bookmark(country)}</div>${rates}<div class="card-foot"><a class="text-link" href="#country/${country.code}">View tax guide ${icon('arrow')}</a><a class="text-link" href="#advisors/${country.code}" aria-label="Find a CA in ${country.name}">Find a CA</a></div></article>`;
 }
 const heading = (title, subtitle, action = '', level = 'h1') => `<div class="section-head"><div><${level}>${title}</${level}><p>${subtitle}</p></div>${action}</div>`;
+function calculatorLink(code) {
+  return `<a class="secondary" href="#calculator/${code}">${icon('calculator')} Estimate tax</a>`;
+}
+
+function filingChecklistLink(code) {
+  return `<a class="secondary" href="#filing/${code}">Filing checklist</a>`;
+}
+
+function savingsLink(code) {
+  return `<a class="secondary" href="#savings/${code}">Tax savings ${icon('arrow')}</a>`;
+}
+
+function salaryComparatorLink(code) {
+  return `<a class="secondary" href="#salary-comparator${byCode.has(code) ? '/' + code : ''}">${icon('calculator')} Compare job offers</a>`;
+}
+
 const showGrid = list => `<div class="grid">${list.map(card).join('')}</div>`;
 function listPagination({page, pageSize, pageCount, key, itemLabel, navLabel}) {
   const pageButton = (label, target, description, disabled = false, current = false) =>
@@ -249,22 +265,51 @@ function renderAdvisors(country, initialQuery = '') {
   });
   showProfiles();
 }
+const planningRoutes = ['planning','filing','deadlines','scenarios','moving','quotes','ir35'];
+const routeFeatures = {
+  country:['income','ir35'], advisors:['advisors'], calculator:['calculator'],
+  savings:['savings'], glossary:['glossary'], planning:['planning'], filing:['filing'],
+  deadlines:['deadlines'], scenarios:['scenarios'], moving:['moving'], quotes:['quotes'],
+  ir35:['ir35'], comparison:['comparison'], 'salary-comparator':['salary-comparator']
+};
+let routeRender = 0;
+
 function render() {
-  const [view,code,parameter] = location.hash.slice(1).split('/');
+  const request = ++routeRender;
+  const hash = location.hash;
+  const [view,code,parameter] = hash.slice(1).split('/');
   let initialQuery = '';
   try { initialQuery = decodeURIComponent(parameter || ''); } catch { /* Malformed deep link. */ }
   const country = byCode.get(code);
-  const planningRoutes = ['planning','filing','deadlines','scenarios','moving','quotes','ir35'];
-  const route = [...planningRoutes,'advisors','saved','calculator','savings','glossary','dashboard','comparison','salary-comparator'].includes(view) || (view === 'country' && country) ? view : 'explore';
+  const route = (view === 'country' ? country : Object.hasOwn(routeFeatures,view) || ['saved','dashboard'].includes(view)) ? view : 'explore';
   window.taxHubView = {
     route,
     navigation: route === 'country' ? 'explore' : planningRoutes.includes(route) ? 'planning' : route,
     favorites: favorites.size
   };
   window.dispatchEvent(new Event('taxhub:view'));
+  const pending = (routeFeatures[route] || []).filter(name => !taxHubLoadedFeatures.has(name));
+  if (!pending.length) {
+    renderRoute(route,country,code,initialQuery);
+    return;
+  }
+  main.innerHTML = '<p class="description" role="status">Loading…</p>';
+  Promise.all(pending.map(loadTaxHubFeature)).then(() => {
+    if (request === routeRender && hash === location.hash) renderRoute(route,country,code,initialQuery);
+  }, () => {
+    if (request !== routeRender || hash !== location.hash) return;
+    main.innerHTML = '<section class="panel"><p role="status">This page could not load.</p><button type="button" class="secondary">Try again</button></section>';
+    main.querySelector('button').addEventListener('click',render);
+  });
+}
+
+function renderRoute(route,country,code,initialQuery) {
   if (route === 'calculator') renderCalculator(country?.code || 'GB');
   else if (route === 'savings') renderSavings(country ? code : 'GB');
-  else if (route === 'glossary') renderGlossary(code,initialQuery);
+  else if (route === 'glossary') {
+    renderGlossary(code,initialQuery);
+    prepareGlossarySearch();
+  }
   else if (route === 'planning') renderPlanning(code);
   else if (route === 'ir35') renderIR35();
   else if (route === 'filing') renderFiling(country?.code || 'GB');
@@ -361,6 +406,23 @@ window.addEventListener('hashchange', () => {
 });
 render();
 initializeGlobalSearch();
+const chatToggle = document.querySelector('#chat-toggle');
+chatToggle.onclick = async () => {
+  chatToggle.disabled = true;
+  document.querySelector('#chat-load-status')?.remove();
+  try {
+    await loadTaxHubFeature('chat');
+    initializeTaxHubChat();
+  } catch {
+    const status = document.createElement('p');
+    status.id = 'chat-load-status';
+    status.setAttribute('role','status');
+    status.textContent = 'Chat could not load. Select Ask TaxHub to try again.';
+    chatToggle.after(status);
+  } finally {
+    chatToggle.disabled = false;
+  }
+};
 main.addEventListener('error', event => {
   if (event.target.matches('.flag img')) event.target.hidden = true;
 }, true);

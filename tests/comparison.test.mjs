@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const storage = new Map();
 const context = vm.createContext({sessionStorage:{getItem:key => storage.get(key),setItem:(key,value) => storage.set(key,value)}});
-for (const file of ['data','tax-schedules','tax-reliefs','calculator','comparison']) {
+for (const file of ['data','tax-schedules','tax-reliefs','income-tax','tax-estimate-ui','comparison']) {
   vm.runInContext(readFileSync(new URL(`../${file}.js`,import.meta.url),'utf8'),context);
 }
 const evaluate = source => JSON.parse(JSON.stringify(vm.runInContext(source,context)));

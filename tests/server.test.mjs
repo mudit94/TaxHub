@@ -56,7 +56,12 @@ test('local preview serves the app and assets without an API key', {timeout: 900
 
   const runtime = await fetch(base + '/taxhub-runtime.js');
   assert.equal(runtime.status, 200);
-  assert.match(await runtime.text(), /function renderCalculator/);
+  const shell = await runtime.text();
+  assert.match(shell, /function loadTaxHubFeature/);
+  assert.doesNotMatch(shell, /function renderCalculator/);
+  const calculator = await fetch(base + '/taxhub-features/calculator.js');
+  assert.equal(calculator.status, 200);
+  assert.match(await calculator.text(), /function renderCalculator/);
   assert.deepEqual(await (await fetch(base + '/api/chat')).json(), {enabled: false});
   assert.equal((await fetch(base + '/api/chat', {method: 'POST'})).status, 503);
   assert.equal((await fetch(base + '/.git/config')).status, 404);

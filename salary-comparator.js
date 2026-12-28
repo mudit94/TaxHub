@@ -26,10 +26,6 @@ function salaryOpenRates() {
   return salaryOpenRatesRequest;
 }
 
-function salaryComparatorLink(code) {
-  return `<a class="secondary" href="#salary-comparator${byCode.has(code) ? '/' + code : ''}">${icon('calculator')} Compare job offers</a>`;
-}
-
 function salaryNumberField(name,label,help = '',required = false) {
   return `<label>${label}<input name="${name}" type="number" min="0" max="100000000000000" step="any" inputmode="decimal" ${required ? 'required' : ''} placeholder="${required ? 'Enter amount' : '0'}">${help ? `<small>${help}</small>` : ''}</label>`;
 }

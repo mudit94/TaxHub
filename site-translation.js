@@ -264,8 +264,6 @@ function initializeSiteTranslation() {
     schedule();
     setTimeout(prepareGlossarySearch,200);
   });
-  window.addEventListener('hashchange', () => setTimeout(prepareGlossarySearch,200));
-  setTimeout(prepareGlossarySearch,200);
   schedule();
 }
 

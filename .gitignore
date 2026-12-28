@@ -12,5 +12,6 @@ test-results/
 next-env.d.ts
 *.tsbuildinfo
 /public/taxhub-runtime.js
+/public/taxhub-features/
 /public/taxhub-pdf.js
 /public/deployment.json

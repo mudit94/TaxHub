@@ -168,10 +168,6 @@ function savingsOptionsFor(country) {
   return [...specific,...review];
 }
 
-function savingsLink(code) {
-  return `<a class="secondary" href="#savings/${code}">Tax savings ${icon('arrow')}</a>`;
-}
-
 const savingsCategories = [
   ['retirement','Pension & retirement',/pension|retirement|annuity|superannuation|provident|401k|rrsp/i],
   ['health','Healthcare & insurance',/health|medical|disability|insurance|disab/i],
