@@ -107,22 +107,25 @@ function salaryOfferSummaryMarkup(results,baseCurrency,overall) {
   const recommended = overall ? overall.recommended : offers.find(offer => offer.verdict.outcome === 'accept');
   return `<section class="panel salary-offer-summary" aria-labelledby="salary-offer-summary-title">
     <h3 id="salary-offer-summary-title">At a glance</h3>
-    <p class="description">Gains and losses are compared with your current job in ${salaryChartEscape(baseCurrency)}. Negotiation targets use each offer’s local currency.</p>
+    <p class="description">Monthly amounts, gains and losses are shown in ${salaryChartEscape(baseCurrency)}. Negotiation targets use each offer’s local currency.</p>
     <p class="description salary-offer-summary-scroll-hint">Scroll across to see all columns.</p>
     <div class="salary-offer-summary-scroll" role="region" aria-labelledby="salary-offer-summary-title" tabindex="0">
       <table aria-labelledby="salary-offer-summary-title">
-        <thead><tr><th scope="col">Offer</th><th scope="col">Financial verdict</th><th scope="col">Monthly gain / loss</th><th scope="col">First-year gain / loss</th><th scope="col">Minimum salary to negotiate</th></tr></thead>
-        <tbody>${offers.map(offer => {
-          const {verdict,decision,relocation,negotiation} = offer;
-          const selected = offer === recommended;
+        <thead><tr><th scope="col">Job</th><th scope="col">Financial verdict</th><th scope="col">Monthly take-home pay</th><th scope="col">Monthly living expenses</th><th scope="col">Monthly disposable income</th><th scope="col">Monthly gain / loss</th><th scope="col">First-year gain / loss</th><th scope="col">Minimum salary to negotiate</th></tr></thead>
+        <tbody>${results.map(result => {
+          const {verdict,decision,relocation,negotiation} = result;
+          const selected = result === recommended;
           const hasGrossTarget = Number.isFinite(negotiation?.grossAnnual);
           const target = negotiation ? `<strong>${salaryChartAmount(hasGrossTarget ? negotiation.grossAnnual : negotiation.takeHomeMonthly,relocation.currency)}</strong>
             <small>${hasGrossTarget ? 'Annual gross' : 'Monthly take-home'}${salaryNegotiationIsProvisional(verdict) ? ' · Provisional' : ''}</small>` : '<span class="description">Not applicable</span>';
           return `<tr${selected ? ' class="salary-summary-recommended"' : ''}>
-            <th scope="row">${salaryChartEscape(offer.label)}${selected ? '<small class="salary-recommendation-badge">Recommended</small>' : ''}</th>
-            <td><span class="salary-summary-verdict salary-verdict-${verdict.outcome}">${salaryVerdictTitle(verdict.outcome)}</span></td>
-            <td>${salaryChartDifference(decision.monthlyDifference,baseCurrency)}</td>
-            <td>${salaryChartDifference(decision.firstYearDifference,baseCurrency)}</td>
+            <th scope="row">${salaryChartEscape(result.label)}${selected ? '<small class="salary-recommendation-badge">Recommended</small>' : verdict ? '' : '<small>Baseline</small>'}</th>
+            <td>${verdict ? `<span class="salary-summary-verdict salary-verdict-${verdict.outcome}">${salaryVerdictTitle(verdict.outcome)}</span>` : '—'}</td>
+            <td>${salaryChartAmount(relocation.baseTakeHomeMonthly,baseCurrency)}</td>
+            <td>${salaryChartAmount(relocation.baseMonthlyExpenses,baseCurrency)}</td>
+            <td><strong>${salaryChartAmount(relocation.baseMonthlyDisposable,baseCurrency)}</strong></td>
+            <td>${decision ? salaryChartDifference(decision.monthlyDifference,baseCurrency) : '—'}</td>
+            <td>${decision ? salaryChartDifference(decision.firstYearDifference,baseCurrency) : '—'}</td>
             <td>${target}</td>
           </tr>`;
         }).join('')}</tbody>

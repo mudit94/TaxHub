@@ -132,10 +132,15 @@ test('salary comparator gives offer verdicts and revises recommendations when co
   await page.getByRole('button',{name:'Compare job offers'}).click();
   const results = page.locator('.salary-result-card');
   const summary = page.getByRole('table',{name:'At a glance'});
+  const baseline = summary.getByRole('row',{name:/^Current job/});
   const firstOfferSummary = summary.getByRole('row',{name:/^Offer 1/});
   const secondOfferSummary = summary.getByRole('row',{name:/^Offer 2/});
   await expect(summary).toBeVisible();
-  await expect(summary.getByRole('row')).toHaveCount(3);
+  await expect(summary.getByRole('row')).toHaveCount(4);
+  await expect(summary.getByRole('row').nth(1)).toHaveAccessibleName(/^Current job Baseline/);
+  await expect(baseline.getByRole('cell')).toHaveText(['—','GBP 3,000.00','GBP 1,600.00','GBP 1,400.00','—','—','Not applicable']);
+  await expect(firstOfferSummary.getByRole('cell')).toHaveText(['Accept the offer','GBP 4,000.00','GBP 1,600.00','GBP 2,400.00','+GBP 1,000.00','+GBP 12,000.00','Not applicable']);
+  await expect(secondOfferSummary.getByRole('cell')).toHaveText(['Decline the offer','GBP 2,700.00','GBP 1,600.00','GBP 1,100.00','-GBP 300.00','-GBP 3,600.00','Not applicable']);
   await expect(firstOfferSummary).toContainText('Recommended');
   await expect(firstOfferSummary).toContainText('Accept the offer');
   await expect(firstOfferSummary).toContainText(/GBP\s*1,000\.00/);
