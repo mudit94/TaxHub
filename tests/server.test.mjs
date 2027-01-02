@@ -13,7 +13,7 @@ test('local preview serves the app and assets without an API key', {timeout: 900
   await new Promise(resolve => listener.close(resolve));
   const child = spawn(process.execPath, ['server.mjs'], {
     cwd: new URL('../', import.meta.url),
-    env: {...process.env, PORT: String(port), OPENAI_API_KEY: ''}
+    env: {...process.env, PORT: String(port), OPENAI_API_KEY: '', SUPABASE_URL:'', SUPABASE_PUBLISHABLE_KEY:''}
   });
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) {
@@ -64,5 +64,11 @@ test('local preview serves the app and assets without an API key', {timeout: 900
   assert.match(await calculator.text(), /function renderCalculator/);
   assert.deepEqual(await (await fetch(base + '/api/chat')).json(), {enabled: false});
   assert.equal((await fetch(base + '/api/chat', {method: 'POST'})).status, 503);
+  assert.deepEqual(await (await fetch(base + '/api/account')).json(), {enabled:false,user:null});
+  assert.equal((await fetch(base + '/api/records')).status,401);
+  const admin = await fetch(base + '/api/admin',{
+    method:'POST',headers:{'Content-Type':'application/json',Origin:'https://unrelated.invalid'},body:'{}'
+  });
+  assert.equal(admin.status,403);
   assert.equal((await fetch(base + '/.git/config')).status, 404);
 });

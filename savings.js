@@ -212,7 +212,7 @@ function renderSavings(code) {
   const reviewKey = entry => entry[0] + ':' + entry[1];
   let reviewed = new Set();
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    const saved = readTaxHubSaved(storageKey);
     if (Array.isArray(saved)) reviewed = new Set(saved.filter(value => typeof value === 'string'));
   } catch { /* Storage may be unavailable. */ }
   function updateProgress() {
@@ -243,17 +243,28 @@ function renderSavings(code) {
   employment.addEventListener('change', showOptions);
   category.addEventListener('change', showOptions);
   unreviewed.addEventListener('change', showOptions);
-  options.addEventListener('change', event => {
+  options.addEventListener('change', async event => {
     const checkbox = event.target.closest('[data-savings-review]');
     if (!checkbox) return;
     const entry = entries[Number(checkbox.dataset.savingsReview)];
     if (!entry) return;
     const key = reviewKey(entry);
-    if (checkbox.checked) reviewed.add(key);
-    else reviewed.delete(key);
-    try { localStorage.setItem(storageKey,JSON.stringify([...reviewed])); } catch { /* Keep in-memory progress. */ }
-    if (unreviewed.checked) showOptions();
-    else updateProgress();
+    const next = new Set(reviewed);
+    if (checkbox.checked) next.add(key);
+    else next.delete(key);
+    checkbox.disabled = true;
+    try {
+      await writeTaxHubSaved(storageKey,[...next]);
+      reviewed = next;
+      if (!options.isConnected) return;
+      if (unreviewed.checked) showOptions();
+      else updateProgress();
+    } catch (error) {
+      checkbox.checked = reviewed.has(key);
+      if (options.isConnected) main.querySelector('#savings-progress-label').textContent = error.message;
+    } finally {
+      checkbox.disabled = false;
+    }
   });
   main.querySelector('#savings-country').addEventListener('change', event => location.hash = 'savings/' + event.target.value);
   showOptions();

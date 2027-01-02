@@ -1,22 +1,21 @@
 const quoteStorageKey = 'taxhub-accountant-quotes';
 const quoteDefaultCurrencies = {AU:'AUD', CA:'CAD', DE:'EUR', FR:'EUR', GB:'GBP', IE:'EUR', IN:'INR', NZ:'NZD', US:'USD'};
 const quoteCurrencies = Intl.supportedValuesOf?.('currency') || ['AUD','CAD','EUR','GBP','INR','NZD','USD'];
-let accountantQuotes = [];
-try {
-  const stored = JSON.parse(localStorage.getItem(quoteStorageKey) || '[]');
-  if (Array.isArray(stored)) {
-    accountantQuotes = stored.filter(record => record && typeof record.id === 'string' &&
-      typeof record.name === 'string' && typeof record.country === 'string' && /^[A-Z]{3}$/.test(record.currency) &&
-      Number.isFinite(record.fee) && record.fee >= 0);
-  }
-} catch {}
-
 function renderQuotes(code) {
+  let accountantQuotes = [];
+  try {
+    const stored = readTaxHubSaved(quoteStorageKey);
+    if (Array.isArray(stored)) {
+      accountantQuotes = stored.filter(record => record && typeof record.id === 'string' &&
+        typeof record.name === 'string' && typeof record.country === 'string' && /^[A-Z]{3}$/.test(record.currency) &&
+        Number.isFinite(record.fee) && record.fee >= 0);
+    }
+  } catch {}
   const defaultCountry = byCode.has(code) ? code : '';
   main.innerHTML = heading('Compare accountant quotes', 'Record quotes you’ve received and compare the price, services and turnaround.') + `
     <section class="panel quote-editor" aria-labelledby="quote-editor-title">
       <h2 id="quote-editor-title">Add a quote</h2>
-      <p class="description">These entries stay in this browser.</p>
+      <p class="description">${taxHubAccount.user ? 'Only you can access quotes saved to your account.' : 'These entries stay in this browser.'}</p>
       <form id="quote-comparison-form" class="quote-fields">
         <label>Accountant or firm<input name="name" required maxlength="120" autocomplete="organization"></label>
         <label>Country<select name="country"><option value="">Select a country (optional)</option>${countries.map(country => `<option value="${country.code}"${country.code === defaultCountry ? ' selected' : ''}>${country.name}</option>`).join('')}</select></label>
@@ -49,8 +48,8 @@ function renderQuotes(code) {
           <div><dt>Extra fees or notes</dt><dd data-field="notes"></dd></div>
         </dl>
         <div class="actions">
-          <button type="button" class="secondary" data-edit>Edit</button>
-          <button type="button" class="secondary" data-remove>Remove</button>
+          <button type="button" class="secondary" data-edit data-no-translate>Edit</button>
+          <button type="button" class="secondary" data-remove data-no-translate>Remove</button>
         </div>
       </article>
     </template>`;
@@ -83,12 +82,21 @@ function renderQuotes(code) {
     save.textContent = 'Save quote';
     cancel.hidden = true;
   }
-  function writeQuotes(message) {
+  let updating = false;
+  async function writeQuotes(next,message) {
+    updating = true;
+    save.disabled = true;
     try {
-      localStorage.setItem(quoteStorageKey, JSON.stringify(accountantQuotes));
+      await writeTaxHubSaved(quoteStorageKey,next);
+      accountantQuotes = next;
       status.textContent = message;
-    } catch {
-      status.textContent = 'Browser storage is unavailable. Changes are available until you reload this page.';
+      return true;
+    } catch (error) {
+      status.textContent = error.message || 'The quote could not be saved.';
+      return false;
+    } finally {
+      updating = false;
+      save.disabled = false;
     }
   }
   function showQuotes() {
@@ -125,19 +133,19 @@ function renderQuotes(code) {
       });
       const remove = card.querySelector('[data-remove]');
       remove.setAttribute('aria-label', `Remove quote from ${record.name}`);
-      remove.addEventListener('click', () => {
-        if (!window.confirm(`Remove the saved quote from ${record.name}?`)) return;
-        accountantQuotes = accountantQuotes.filter(quote => quote.id !== record.id);
+      remove.addEventListener('click', async () => {
+        if (updating || !window.confirm(`Remove the saved quote from ${record.name}?`)) return;
+        if (!await writeQuotes(accountantQuotes.filter(quote => quote.id !== record.id),'Quote removed.')) return;
         if (editing === record.id) resetEditor();
-        writeQuotes('Quote removed.');
         showQuotes();
         (list.querySelector('[data-remove]') || fields.name).focus();
       });
       list.append(card);
     }
   }
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (updating) return;
     const data = new FormData(form);
     const name = String(data.get('name')).trim();
     if (!name) {
@@ -150,8 +158,8 @@ function renderQuotes(code) {
       name, country:data.get('country'), contract:data.get('contract') || '', currency:data.get('currency'), fee:fields.fee.valueAsNumber,
       services:String(data.get('services')).trim(), turnaround:String(data.get('turnaround')).trim(), notes:String(data.get('notes')).trim()
     };
-    accountantQuotes = editing ? accountantQuotes.map(quote => quote.id === editing ? record : quote) : [...accountantQuotes, record];
-    writeQuotes(editing ? 'Quote updated.' : 'Quote saved.');
+    const next = editing ? accountantQuotes.map(quote => quote.id === editing ? record : quote) : [...accountantQuotes, record];
+    if (!await writeQuotes(next,editing ? 'Quote updated.' : 'Quote saved.')) return;
     resetEditor();
     showQuotes();
     fields.name.focus();

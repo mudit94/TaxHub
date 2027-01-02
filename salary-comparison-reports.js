@@ -105,12 +105,12 @@ function mountSalarySavedReports(container) {
   const list = container.querySelector('[data-salary-report-list]');
   const status = container.querySelector('[data-salary-report-status]');
   function read() {
-    const stored = JSON.parse(localStorage.getItem(salaryReportStorageKey) || '[]');
+    const stored = readTaxHubSaved(salaryReportStorageKey);
     return Array.isArray(stored) ? stored.filter(report => typeof report?.id === 'string' && typeof report.name === 'string' && typeof report.text === 'string' && Number.isFinite(report.createdAt)) : [];
   }
 
-  function store(next) {
-    localStorage.setItem(salaryReportStorageKey,JSON.stringify(next));
+  async function store(next) {
+    await writeTaxHubSaved(salaryReportStorageKey,next);
     render(next);
   }
 
@@ -125,11 +125,17 @@ function mountSalarySavedReports(container) {
       item.querySelector('pre').textContent = report.text;
       item.querySelector('[data-download]').addEventListener('click',() => downloadSalaryReport(report));
       mountSalaryPdfDownload(item.querySelector('[data-pdf]'),() => report,status);
-      item.querySelector('[data-remove]').addEventListener('click',() => {
+      const remove = item.querySelector('[data-remove]');
+      remove.addEventListener('click',async () => {
+        remove.disabled = true;
         try {
-          store(read().filter(item => item.id !== report.id));
+          await store(read().filter(item => item.id !== report.id));
           status.textContent = 'Saved comparison removed.';
-        } catch { status.textContent = 'The comparison could not be removed from browser storage.'; }
+        } catch (error) {
+          status.textContent = error.message || 'The comparison could not be removed.';
+        } finally {
+          remove.disabled = false;
+        }
       });
       list.append(item);
     }
@@ -149,11 +155,17 @@ function mountSalaryReportActions(results,comparisons,baseCurrency,save) {
   const status = panel.querySelector('[role=status]');
   const snapshot = {createdAt:Date.now(),text:salaryReportText(comparisons,baseCurrency)};
   const report = () => ({...snapshot,name:input.value.trim() || 'Job offer comparison'});
-  panel.querySelector('[data-save]').addEventListener('click',() => {
+  const saveButton = panel.querySelector('[data-save]');
+  saveButton.addEventListener('click',async () => {
+    saveButton.disabled = true;
     try {
-      save(report());
-      status.textContent = 'Comparison saved in this browser.';
-    } catch { status.textContent = 'Browser storage is unavailable or full. Download the report to keep a copy.'; }
+      await save(report());
+      status.textContent = taxHubAccount.user ? 'Comparison saved to your account.' : 'Comparison saved in this browser.';
+    } catch (error) {
+      status.textContent = error.message || 'The comparison could not be saved. Download a copy to keep it.';
+    } finally {
+      saveButton.disabled = false;
+    }
   });
   panel.querySelector('[data-download]').addEventListener('click',() => downloadSalaryReport(report()));
   mountSalaryPdfDownload(panel.querySelector('[data-pdf]'),report,status);

@@ -3,11 +3,11 @@ const taxScenarioLimit = 24;
 
 function readTaxScenarios() {
   try {
-    const stored = JSON.parse(localStorage.getItem(taxScenarioStorageKey) || '[]');
+    const stored = readTaxHubSaved(taxScenarioStorageKey);
     return Array.isArray(stored) ? stored.filter(item =>
-      item && Object.hasOwn(taxModels,item.code) && typeof item.id === 'string' &&
+      item && byCode.has(item.code) && typeof item.id === 'string' &&
       typeof item.name === 'string' && typeof item.year === 'string' &&
-      item.currency === taxModels[item.code].currency && item.inputs &&
+      item.currency === byCode.get(item.code).currency && item.inputs &&
       [item.inputs.gross,item.total,item.afterTax,item.incomeTax,item.contribution].every(Number.isFinite)
     ).slice(0,taxScenarioLimit) : [];
   } catch {
@@ -16,7 +16,7 @@ function readTaxScenarios() {
 }
 
 function writeTaxScenarios(scenarios) {
-  localStorage.setItem(taxScenarioStorageKey, JSON.stringify(scenarios));
+  return writeTaxHubSaved(taxScenarioStorageKey,scenarios);
 }
 
 function mountScenarioSave(container, code, inputs, figures) {
@@ -34,7 +34,7 @@ function mountScenarioSave(container, code, inputs, figures) {
   const form = prompt.querySelector('form');
   const nameInput = form.elements.scenarioName;
   const status = prompt.querySelector('[role=status]');
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     const name = nameInput.value.trim();
     if (!name) {
@@ -42,19 +42,24 @@ function mountScenarioSave(container, code, inputs, figures) {
       status.textContent = 'Enter a scenario name.';
       return;
     }
-    const scenarios = readTaxScenarios();
-    if (scenarios.length >= taxScenarioLimit) {
-      status.textContent = 'You can save up to 24 scenarios. Remove one before saving another.';
-      return;
-    }
+    const submit = form.querySelector('button');
+    submit.disabled = true;
     try {
+      await loadTaxHubAccount();
+      const scenarios = readTaxScenarios();
+      if (scenarios.length >= taxScenarioLimit) {
+        status.textContent = 'You can save up to 24 scenarios. Remove one before saving another.';
+        return;
+      }
       const {year,currency} = taxModels[code];
       const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random();
-      writeTaxScenarios([{id,name,code,year,currency,inputs,...figures},...scenarios]);
+      await writeTaxScenarios([{id,name,code,year,currency,inputs,...figures},...scenarios]);
       status.textContent = 'Scenario saved.';
       form.reset();
-    } catch {
-      status.textContent = 'This browser could not save the scenario.';
+    } catch (error) {
+      status.textContent = error.message || 'The scenario could not be saved.';
+    } finally {
+      submit.disabled = false;
     }
   });
 }

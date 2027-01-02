@@ -121,7 +121,7 @@ const filingProgress = new Map();
 function getFilingProgress(key, steps) {
   if (filingProgress.has(key)) return filingProgress.get(key);
   let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+  try { saved = readTaxHubSaved(key); } catch {}
   const complete = new Set(Array.isArray(saved) ? steps.filter(([id]) => saved.includes(id)).map(([id]) => id) : []);
   filingProgress.set(key, complete);
   return complete;
@@ -174,12 +174,24 @@ function renderFiling(code) {
     }
 
     for (const checkbox of list.querySelectorAll('[data-filing-step]')) {
-      checkbox.addEventListener('change', () => {
+      checkbox.addEventListener('change', async () => {
         const id = checkbox.dataset.filingStep;
-        if (checkbox.checked) complete.add(id);
-        else complete.delete(id);
-        try { localStorage.setItem(key,JSON.stringify([...complete])); } catch {}
-        updateProgress();
+        const checked = checkbox.checked;
+        const next = new Set(complete);
+        if (checked) next.add(id);
+        else next.delete(id);
+        checkbox.disabled = true;
+        try {
+          await writeTaxHubSaved(key,[...next]);
+          if (checked) complete.add(id);
+          else complete.delete(id);
+          if (checkbox.isConnected) updateProgress();
+        } catch (error) {
+          checkbox.checked = complete.has(id);
+          if (checkbox.isConnected) list.querySelector('#filing-status').textContent = error.message;
+        } finally {
+          checkbox.disabled = false;
+        }
       });
     }
 

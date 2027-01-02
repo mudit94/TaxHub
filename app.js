@@ -19,11 +19,15 @@ const main = document.querySelector('#main');
 const search = document.querySelector('#search');
 const dialog = document.querySelector('#quote');
 const byCode = new Map(countries.map(country => [country.code, country]));
-let favorites;
-try {
-  const stored = JSON.parse(localStorage.getItem('taxhub-favorites') || '[]');
-  favorites = new Set(Array.isArray(stored) ? stored.filter(code => byCode.has(code)) : []);
-} catch { favorites = new Set(); }
+const favoritesKey = 'taxhub-favorites';
+let favorites = new Set();
+let favoritesSaving = false;
+function loadFavorites() {
+  try {
+    const stored = readTaxHubSaved(favoritesKey);
+    favorites = new Set(Array.isArray(stored) ? stored.filter(code => byCode.has(code)) : []);
+  } catch { favorites = new Set(); }
+}
 let region = 'All regions';
 let browsing = false;
 let countryPage = 1;
@@ -92,7 +96,9 @@ function renderExplore() {
 }
 function renderSaved() {
   const list = countries.filter(country => favorites.has(country.code));
-  main.innerHTML = heading('Favorites','Your saved countries are stored in this browser.') + (list.length ? showGrid(list) : `<div class="empty"><h3>Your favorites will appear here</h3><p>Use the bookmark button on any country to save it.</p><a href="#explore" class="primary">Explore countries</a></div>`);
+  const subtitle = taxHubAccount.unavailable ? 'Saved records are temporarily unavailable. Reload to try again.' :
+    taxHubAccount.user ? 'Only you can access the countries saved to your account.' : 'Your saved countries are stored in this browser.';
+  main.innerHTML = heading('Favorites',subtitle) + (list.length ? showGrid(list) : `<div class="empty"><h3>Your favorites will appear here</h3><p>Use the bookmark button on any country to save it.</p><a href="#explore" class="primary">Explore countries</a></div>`);
 }
 const topics = ['Personal income tax', 'Corporate income tax', 'VAT, GST and sales tax'];
 const primers = [
@@ -271,8 +277,11 @@ const routeFeatures = {
   country:['income','ir35'], advisors:['advisors'], calculator:['calculator'],
   savings:['savings'], glossary:['glossary'], planning:['planning'], filing:['filing'],
   deadlines:['deadlines'], scenarios:['scenarios'], moving:['moving'], quotes:['quotes'],
-  ir35:['ir35'], comparison:['comparison'], 'salary-comparator':['salary-comparator']
+  ir35:['ir35'], comparison:['comparison'], 'salary-comparator':['salary-comparator'],
+  account:['account'], admin:['account']
 };
+const savedRecordRoutes = new Set(['explore','saved','country','dashboard','scenarios','salary-comparator',
+  'quotes','savings','filing','moving','account','admin']);
 let routeRender = 0;
 
 function render() {
@@ -285,6 +294,7 @@ function render() {
   }
   const country = byCode.get(code);
   const route = (view === 'country' ? country : Object.hasOwn(routeFeatures,view) || ['saved','dashboard'].includes(view)) ? view : 'explore';
+  if (taxHubAccount) loadFavorites();
   window.taxHubView = {
     route,
     navigation: route === 'country' ? 'explore' : planningRoutes.includes(route) ? 'planning' : route,
@@ -292,13 +302,19 @@ function render() {
   };
   window.dispatchEvent(new Event('taxhub:view'));
   const pending = (routeFeatures[route] || []).filter(name => !taxHubLoadedFeatures.has(name));
-  if (!pending.length) {
+  const needsAccount = savedRecordRoutes.has(route) && !taxHubAccount;
+  if (!pending.length && !needsAccount) {
     renderRoute(route,country,code,initialQuery);
     return;
   }
   main.innerHTML = '<p class="description" role="status">Loading…</p>';
-  Promise.all(pending.map(loadTaxHubFeature)).then(() => {
-    if (request === routeRender && hash === location.hash) renderRoute(route,country,code,initialQuery);
+  const loads = pending.map(loadTaxHubFeature);
+  if (needsAccount) loads.push(loadTaxHubAccount().then(loadFavorites));
+  Promise.all(loads).then(() => {
+    if (request !== routeRender || hash !== location.hash) return;
+    window.taxHubView = {...window.taxHubView,favorites:favorites.size};
+    window.dispatchEvent(new Event('taxhub:view'));
+    renderRoute(route,country,code,initialQuery);
   }, () => {
     if (request !== routeRender || hash !== location.hash) return;
     main.innerHTML = '<section class="panel"><p role="status">This page could not load.</p><button type="button" class="secondary">Try again</button></section>';
@@ -320,6 +336,8 @@ function renderRoute(route,country,code,initialQuery) {
   else if (route === 'scenarios') renderScenarios();
   else if (route === 'moving') renderMoving(country?.code || 'GB');
   else if (route === 'quotes') renderQuotes(country?.code);
+  else if (route === 'account') renderAccount();
+  else if (route === 'admin') renderAccountAdmin();
   else if (route === 'saved') renderSaved();
   else if (route === 'dashboard') renderDashboard();
   else if (route === 'comparison') renderCountryComparison(code);
@@ -341,16 +359,35 @@ document.querySelector('#search-form').addEventListener('submit', event => {
   if (exact) location.hash = 'country/' + exact.code;
   else main.scrollIntoView({block:'start'});
 });
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   const {bookmark:code, quick, region:nextRegion, quote} = button.dataset;
   if (code) {
-    if (favorites.has(code)) favorites.delete(code);
-    else favorites.add(code);
-    try { localStorage.setItem('taxhub-favorites', JSON.stringify([...favorites])); } catch { /* Keep bookmarks in memory when storage is unavailable. */ }
-    render();
-    main.querySelector(`[data-bookmark="${code}"]`)?.focus();
+    if (favoritesSaving || !byCode.has(code)) return;
+    favoritesSaving = true;
+    button.disabled = true;
+    const next = new Set(favorites);
+    if (next.has(code)) next.delete(code);
+    else next.add(code);
+    try {
+      await writeTaxHubSaved(favoritesKey,[...next]);
+      favorites = next;
+      if (button.isConnected) {
+        render();
+        main.querySelector(`[data-bookmark="${code}"]`)?.focus();
+      }
+    } catch (error) {
+      if (button.isConnected) {
+        const status = document.createElement('p');
+        status.setAttribute('role','status');
+        status.textContent = error.message;
+        button.after(status);
+      }
+    } finally {
+      favoritesSaving = false;
+      button.disabled = false;
+    }
   } else if (quick) {
     location.hash = 'country/' + quick;
   } else if (nextRegion) {
@@ -402,6 +439,12 @@ dialog.addEventListener('submit', event => {
   const subject = 'TaxHub quote request — ' + values.get('service');
   const body = `Hello ${activeQuote.name},\r\n\r\nCould you share a quote and your availability for ${values.get('service').toLowerCase()}?\r\n\r\n${values.get('details')}\r\n\r\nThank you,\r\n${values.get('name')}`;
   location.href = `mailto:${activeQuote.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+});
+window.addEventListener('storage',event => {
+  if (event.key === taxHubAccountSignal) location.reload();
+});
+window.addEventListener('pageshow',event => {
+  if (event.persisted) location.reload();
 });
 window.addEventListener('hashchange', () => {
   render();

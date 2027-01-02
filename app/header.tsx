@@ -67,6 +67,7 @@ export default function Header({ navigationRoute, favorites }: { navigationRoute
           ))}
         </nav>
         <div className="header-actions">
+          <a className="icon-btn" href="#account" aria-label="TaxHub account" title="TaxHub account"><Icon name="briefcase" /></a>
           <button className="icon-btn" type="button" id="global-search-open" aria-label="Search TaxHub" title="Search TaxHub"><Icon name="search" /></button>
           <label className="locale-control" title={t.languageScope}>
             <span className="sr-only">{t.language}</span>

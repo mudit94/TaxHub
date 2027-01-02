@@ -8,7 +8,7 @@ const scenarioFields = [
 ];
 
 function scenarioCurrency(item) {
-  return new Intl.NumberFormat(taxModels[item.code].locale || 'en', {
+  return new Intl.NumberFormat(taxModels[item.code]?.locale || 'en', {
     style:'currency', currency:item.currency, currencyDisplay:'code'
   });
 }
@@ -112,9 +112,11 @@ function renderScenarios() {
   }
   first.addEventListener('change',compare);
   second.addEventListener('change',compare);
-  remove.addEventListener('click',() => {
+  remove.addEventListener('click',async () => {
+    remove.disabled = true;
     try {
-      writeTaxScenarios(readTaxScenarios().filter(item => item.id !== first.value));
+      await writeTaxScenarios(readTaxScenarios().filter(item => item.id !== first.value));
+      if (!remove.isConnected) return;
       renderScenarios();
       const remaining = main.querySelector('#scenario-status');
       if (remaining) {
@@ -123,8 +125,10 @@ function renderScenarios() {
       } else {
         main.querySelector('a[href="#calculator"]').focus();
       }
-    } catch {
-      status.textContent = 'This browser could not remove the scenario.';
+    } catch (error) {
+      status.textContent = error.message || 'The scenario could not be removed.';
+    } finally {
+      remove.disabled = false;
     }
   });
   compare();

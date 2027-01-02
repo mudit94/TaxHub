@@ -15,10 +15,11 @@ const context = vm.createContext({
 });
 const run = code => vm.runInContext(code, context);
 for (const file of ['data', 'advisor-directory', 'tax-schedules', 'tax-reliefs', 'ir35', 'income-tax', 'calculator', 'savings-country-details', 'savings', 'glossary', 'planning-country-data', 'planning',
-  'filing', 'deadlines', 'scenario-storage', 'scenarios', 'moving', 'global-search', 'chat-content']) {
+  'filing', 'deadlines', 'account-storage', 'scenario-storage', 'scenarios', 'moving', 'global-search', 'chat-content']) {
   run(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'));
 }
 run("const byCode = new Map(countries.map(country => [country.code, country]));");
+run("taxHubAccount = {enabled:false,user:null};");
 const evaluate = code => JSON.parse(JSON.stringify(run(code)));
 
 test('global search finds country, tool, financial term and advisor deep links', () => {

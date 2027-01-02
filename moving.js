@@ -75,13 +75,13 @@ function renderMoving(code) {
     const includesUK = origin?.code === 'GB' || destination.code === 'GB';
     activeSteps = includesUK ? [...movingSteps,['ir35','Review UK contract status after the move','If you work through an intermediary, check who makes the off-payroll determination and who operates PAYE. An overseas client with no UK connection generally leaves the determination to the intermediary. Check tax residence, where you perform the work and any local payroll obligations separately.']] : movingSteps;
     message.textContent = sameCountry ? 'Choose two different countries for a cross-border checklist.' :
-      origin ? `Moving from ${origin.name} to ${destination.name}. Progress is stored on this device.` :
-      'Choose both countries to save checklist progress for your move on this device.';
+      origin ? `Moving from ${origin.name} to ${destination.name}. Progress is saved ${taxHubAccount.user ? 'to your account' : 'on this device'}.` :
+      'Choose both countries to save checklist progress for your move.';
     storageKey = origin && !sameCountry ? `taxhub-moving:${origin.code}:${destination.code}` : '';
     progress = new Set();
     if (storageKey) {
       try {
-        const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        const saved = readTaxHubSaved(storageKey);
         if (Array.isArray(saved)) progress = new Set(saved.filter(id => activeSteps.some(step => step[0] === id)));
       } catch {}
     }
@@ -99,15 +99,24 @@ function renderMoving(code) {
 
   from.addEventListener('change', () => { movingOrigin = from.value; showChecklist(); });
   to.addEventListener('change', () => { location.hash = 'moving/' + to.value; });
-  checklist.addEventListener('change', event => {
+  checklist.addEventListener('change', async event => {
     const checkbox = event.target;
     if (!checkbox.matches('input[type=checkbox]')) return;
-    if (checkbox.checked) progress.add(checkbox.value);
-    else progress.delete(checkbox.value);
-    if (storageKey) {
-      try { localStorage.setItem(storageKey, JSON.stringify([...progress])); } catch {}
+    const next = new Set(progress);
+    if (checkbox.checked) next.add(checkbox.value);
+    else next.delete(checkbox.value);
+    checkbox.disabled = true;
+    try {
+      if (storageKey) await writeTaxHubSaved(storageKey,[...next]);
+      if (!checkbox.isConnected) return;
+      progress = next;
+      updateCount();
+    } catch (error) {
+      checkbox.checked = progress.has(checkbox.value);
+      if (checkbox.isConnected) checklist.querySelector('#moving-progress').textContent = error.message;
+    } finally {
+      checkbox.disabled = false;
     }
-    updateCount();
   });
   showChecklist();
 }

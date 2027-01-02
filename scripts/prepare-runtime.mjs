@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 
 // These scripts share the existing classic-script scope. Only the shell is
 // loaded up front; the feature manifest supplies dependency order on demand.
-const core = ['data', 'tax-schedules', 'scenario-storage', 'feature-loader',
+const core = ['data', 'tax-schedules', 'account-storage', 'scenario-storage', 'feature-loader',
   'global-search', 'homepage-ui', 'site-translation', 'app'];
 const features = {
   income: {scripts:['tax-reliefs', 'income-tax', 'tax-estimate-ui']},
@@ -24,6 +24,7 @@ const features = {
   scenarios: {scripts:['scenarios'], needs:['income','ir35']},
   moving: {scripts:['moving'], needs:['ir35']},
   quotes: {scripts:['quotes'], needs:['ir35']},
+  account: {scripts:['account']},
   chat: {scripts:['chat-content','chat'], needs:['glossary','savings','filing','deadlines','moving']}
 };
 
