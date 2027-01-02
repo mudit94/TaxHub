@@ -87,7 +87,7 @@ function renderSalaryComparator(code) {
     <details class="panel salary-saved-reports" id="salary-saved-comparisons"><summary>Saved comparisons</summary><p class="description">Saved reports stay in this browser. Download a copy to use elsewhere.</p><div data-salary-report-list></div><p class="description" data-salary-report-status role="status"></p></details>
     <form class="salary-comparator-form" id="salary-comparator-form">
       <section class="panel salary-settings"><label>Comparison currency<select name="baseCurrency">${salaryCurrencies.map(currency => `<option value="${currency}"${currency === initialCurrency ? ' selected' : ''}>${currency}</option>`).join('')}</select></label>
-        <label>Sensitivity change (%)<input name="sensitivity" type="number" min="1" max="50" step="1" value="10" required><small>Test changes to salary, rent and exchange rates.</small></label>
+        <div><label>Sensitivity change (%)<input name="sensitivity" type="number" min="1" max="50" step="1" value="10" aria-describedby="salary-sensitivity-help" required><small id="salary-sensitivity-help"></small></label><button type="button" class="text-link" data-sensitivity-reset hidden>Use suggested percentage</button></div>
         <div><button type="button" class="secondary" id="salary-fetch-rates">Refresh reference exchange rates</button><p class="description">Rates populate when you select a country or comparison currency. Powered by <a class="text-link" href="https://openexchangerates.org/" target="_blank" rel="noopener noreferrer">Open Exchange Rates</a>, with <a class="text-link" href="https://frankfurter.dev/" target="_blank" rel="noopener noreferrer">Frankfurter</a> as a fallback. You can also check Google Finance and enter a rate manually.</p></div>
       </section>
       <div class="salary-offers" id="salary-offers">${salaryOfferMarkup(0,initialCode)}${salaryOfferMarkup(1,initialCode)}</div>
@@ -100,12 +100,24 @@ function renderSalaryComparator(code) {
   const addOffer = form.querySelector('#salary-add-offer');
   const getRates = form.querySelector('#salary-fetch-rates');
   const status = form.querySelector('#salary-form-status');
+  const sensitivityField = form.elements.sensitivity;
+  const sensitivityHelp = form.querySelector('#salary-sensitivity-help');
+  const resetSensitivity = form.querySelector('[data-sensitivity-reset]');
+  let manualSensitivity = false;
   const results = main.querySelector('#salary-results');
   const saveComparison = mountSalarySavedReports(main.querySelector('#salary-saved-comparisons'));
   let nextOffer = 2;
   const offerCards = () => [...offers.querySelectorAll('.salary-offer')];
   const field = (card,name) => card.querySelector(`[name="${name}"]`);
   const number = (card,name) => Number(field(card,name)?.value || 0);
+  function updateSensitivity() {
+    const [current,...alternatives] = offerCards().map(card => byCode.get(field(card,'code').value)?.currency);
+    const mixedCurrencies = alternatives.some(currency => currency !== current);
+    const suggested = mixedCurrencies ? 15 : 10;
+    if (!manualSensitivity) sensitivityField.value = suggested;
+    resetSensitivity.hidden = !manualSensitivity;
+    sensitivityHelp.textContent = `${manualSensitivity ? 'Suggested' : 'Auto-filled'}: ${suggested}% for ${mixedCurrencies ? 'offers in different currencies' : 'offers in the same currency'}. This is a what-if setting.`;
+  }
   const costStates = new WeakMap();
   const rateRequests = new WeakMap();
   const toggle = (card,key,visible) => card.querySelectorAll(`[data-salary-field="${key}"]`).forEach(wrapper => {
@@ -251,6 +263,7 @@ function renderSalaryComparator(code) {
       refreshCard(card);
     });
     addOffer.disabled = offerCards().length >= salaryOfferLimit;
+    updateSensitivity();
   }
 
   function readSalary(card) {
@@ -354,6 +367,8 @@ function renderSalaryComparator(code) {
   });
   form.addEventListener('input',event => {
     const card = event.target.closest('.salary-offer');
+    if (event.target === sensitivityField) manualSensitivity = true;
+    if (event.target === sensitivityField || (card && event.target.name === 'code')) updateSensitivity();
     if (card && event.target.name?.startsWith('expense-')) {
       event.target.dataset.manualCost = 'true';
       delete event.target.dataset.autoCost;
@@ -401,6 +416,12 @@ function renderSalaryComparator(code) {
     }
   });
   getRates.addEventListener('click',() => fetchReferenceRates(true));
+  resetSensitivity.addEventListener('click',() => {
+    manualSensitivity = false;
+    updateSensitivity();
+    sensitivityField.focus();
+    invalidateResults();
+  });
   form.addEventListener('submit',event => {
     event.preventDefault();
     const comparisons = [];

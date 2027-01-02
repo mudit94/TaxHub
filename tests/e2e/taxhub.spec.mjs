@@ -137,8 +137,11 @@ test('salary comparator fills live-reference rates and expenses, supports overri
   const current = cards.nth(0);
   const offer = cards.nth(1);
   const rate = offer.locator('[name=exchangeRate]');
+  const sensitivity = page.locator('[name=sensitivity]');
+  await expect(sensitivity).toHaveValue('10');
   await expect(current.locator('[name=exchangeRate]')).toHaveValue('1.00');
   await offer.locator('[name=code]').selectOption('IN');
+  await expect(sensitivity).toHaveValue('15');
   await expect(rate).toHaveValue('0.01');
   await expect(offer.locator('[data-exchange-status]')).toContainText('Open Exchange Rates');
   await offer.locator('[name=city]').fill('Mumbai');
@@ -166,6 +169,13 @@ test('salary comparator fills live-reference rates and expenses, supports overri
   await expect(page.getByRole('heading',{name:'Your salary comparison'})).toBeVisible();
   await expect(page.getByText('Monthly disposable income',{exact:true}).first()).toBeVisible();
   await expect(page.locator('.salary-result-card').nth(1)).toContainText(/USD\s*30,000\.00/);
+  await sensitivity.fill('20');
+  await offer.locator('[name=code]').selectOption('VN');
+  await expect(sensitivity).toHaveValue('20');
+  await page.getByRole('button',{name:'Use suggested percentage'}).click();
+  await expect(sensitivity).toHaveValue('15');
+  await offer.locator('[name=code]').selectOption('GB');
+  await expect(sensitivity).toHaveValue('10');
   await offer.locator('[name=code]').selectOption('VN');
   await expect(rate).toHaveValue('0.000040');
   await expect(rate).toHaveAttribute('data-exact-rate','0.00004');
